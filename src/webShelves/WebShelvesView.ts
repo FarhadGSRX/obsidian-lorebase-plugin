@@ -153,6 +153,9 @@ export class WebShelvesView extends ItemView {
     }
 
     private updateHeader(header: HTMLElement, shelf: WebShelf): void {
+        const showing = [shelf.path, shelf.url].join('\n');
+        if (header.dataset.showing === showing) return;
+        header.dataset.showing = showing;
         header.empty();
         iconButton(header, 'arrow-left', 'All shelves', 'clickable-icon', () => this.showShelf(null));
         header.createEl('h2', { text: shelf.name });
@@ -176,13 +179,19 @@ export class WebShelvesView extends ItemView {
         const shelf = this.currentShelf();
         if (!shelf || !this.listEl) return;
         const scrollTop = this.contentEl.scrollTop;
-        const focused = this.listEl.querySelector<HTMLElement>(':focus')?.dataset.focus;
+        const places = (): HTMLElement[] => Array.from(this.listEl!.querySelectorAll<HTMLElement>('[data-focus]'));
+        const focusIndex = places().findIndex(el => el.matches(':focus'));
+        const focused = places()[focusIndex]?.dataset.focus;
         this.listEl.empty();
         for (const section of shelf.sections) this.renderSection(this.listEl, shelf, section);
         if (!this.listEl.childElementCount) {
             this.listEl.createDiv({ cls: 'lorebase-shelf-empty', text: shelf.sections.length ? 'No entries match.' : 'This note has no links yet. Add them as a list: - [ ] [Title](https://…)' });
         }
-        if (focused) Array.from(this.listEl.querySelectorAll<HTMLElement>('[data-focus]')).find(el => el.dataset.focus === focused)?.focus({ preventScroll: true });
+        if (focused) {
+            const now = places();
+            const same = now[focusIndex]?.dataset.focus === focused ? now[focusIndex] : now.find(el => el.dataset.focus === focused);
+            (same ?? now[focusIndex] ?? now[now.length - 1])?.focus({ preventScroll: true });
+        }
         this.contentEl.scrollTop = scrollTop;
     }
 
@@ -219,7 +228,6 @@ export class WebShelvesView extends ItemView {
         row.toggleClass('is-done', entry.done);
         const check = iconButton(row, entry.done ? 'circle-check' : 'circle', `Done: ${entry.title}`, 'lorebase-shelf-check clickable-icon',
             () => { void this.save(this.service.setDone(shelf.path, entry.key, !entry.done)); });
-        check.dataset.focus = place;
         check.setAttribute('role', 'checkbox');
         check.setAttribute('aria-checked', String(entry.done));
         row.createEl('a', { cls: 'lorebase-shelf-entry-title', text: entry.title, attr: { href: entry.url, target: '_blank', rel: 'noopener' } });
@@ -227,6 +235,7 @@ export class WebShelvesView extends ItemView {
         const { note } = entry;
         if (note) iconButton(row, 'file-text', `Open ${note}`, 'lorebase-shelf-note clickable-icon', () => { void this.app.workspace.openLinkText(note, shelf.path, 'tab'); });
         iconButton(row, 'more-horizontal', `More for ${entry.title}`, 'lorebase-shelf-more clickable-icon', event => this.showEntryMenu(event, shelf, entry));
+        for (const el of Array.from(row.querySelectorAll<HTMLElement>('button, a'))) el.dataset.focus = `${el.className}\n${place}`;
     }
 
     private showEntryMenu(event: MouseEvent, shelf: WebShelf, entry: Entry): void {

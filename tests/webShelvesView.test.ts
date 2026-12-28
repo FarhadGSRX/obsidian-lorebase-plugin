@@ -172,6 +172,26 @@ describe('web shelves screen', () => {
         check.focus(); check.click(); await settle();
         expect(document.activeElement).toBe(root.querySelectorAll('.lorebase-shelf-check')[1]);
     });
+    it('moves the keyboard to the next row when the ticked one is filtered out, and tells equal titles apart', async () => {
+        const twins = '- [A](https://s.org/1)\n- [A](https://s.org/2)\n- [B](https://s.org/3)\n';
+        const { view, root } = fixture({ 'Web/T.md': twins });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        const checks = () => [...root.querySelectorAll<HTMLElement>('.lorebase-shelf-check')];
+        checks()[1].focus(); checks()[1].click(); await settle();
+        expect(document.activeElement).toBe(checks()[1]);
+        click(root, '.lorebase-shelf-filter', 1);
+        checks()[0].focus(); checks()[0].click(); await settle();
+        expect(checks()).toHaveLength(1);
+        expect(document.activeElement).toBe(checks()[0]);
+    });
+    it('keeps the keyboard on the other controls when the notes are read again', async () => {
+        const { view, root } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        for (const selector of ['[aria-label="All shelves"]', '.lorebase-shelf-entry-title', '.lorebase-shelf-more']) {
+            root.querySelector<HTMLElement>(selector)!.focus(); await view.refresh();
+            expect(document.activeElement).toBe(root.querySelector(selector));
+        }
+    });
     it.each([['', {}], ['Web', {}]])('explains what to do with folder "%s" and no notes', async (folder, files) => {
         const { view, root } = fixture({ 'Notes/A.md': IBCC, ...files }, folder);
         await view.onOpen();

@@ -135,10 +135,26 @@ describe('unusual Markdown', () => {
         const found = parseShelf("- [T](https://a.org/q 'tip')\n- [U](https://a.org/(b(c)d))")[0].groups[0].entries;
         expect(found.map(entry => [entry.title, entry.url])).toEqual([['T', 'https://a.org/q'], ['U', 'https://a.org/(b(c)d)']]);
     });
-    it('leaves a date the user wrote before the link', () => {
-        const text = '- [ ] ✅ 2020-01-01 [A](https://a.org/n)';
-        const on = setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27');
-        expect(on).toBe('- [x] ✅ 2020-01-01 [A](https://a.org/n) ✅ 2026-12-27');
-        expect(setEntryDone(on, entryKey('https://a.org/n'), false, '')).toBe(text);
+    it.each(['✅ 2020-01-01 [A](https://a.org/n)', '[A](https://a.org/n) seen ✅ 2020-01-01', '[A](https://a.org/n) ✅ 2020-01-01 [[Mine]] on this'])('keeps a date the user wrote: %s', body => {
+        const on = setEntryDone(`- [ ] ${body}`, entryKey('https://a.org/n'), true, '2026-12-27');
+        expect(on).toBe(`- [x] ${body} ✅ 2026-12-27`);
+        expect(setEntryDone(on, entryKey('https://a.org/n'), false, '')).toBe(`- [ ] ${body}`);
+    });
+    it('never turns the user\'s own wikilink into the linked note by unticking', () => {
+        const text = '- [x] [A](https://a.org/n) ✅ 2026-12-28 [[Mine]] on this';
+        expect(find(setEntryDone(text, entryKey('https://a.org/n'), false, ''), 'A').note).toBeNull();
+    });
+    it('reads a link title followed by a space, and leaves out links it could not edit around safely', () => {
+        const text = '- [T](https://a.org/1 "tip" )\n- [No](<https://a.org/a b>)\n- [No](https://a.org/2 (tip))\n- ![No](https://a.org/3.png)\n- https://a.org/4![No](https://a.org/5)';
+        expect(titles(text)).toEqual(['T']);
+        expect(linkEntryNote(text, entryKey('https://a.org/1'), '[[VT]]')).toBe(text.replace('"tip" )', '"tip" ) [[VT]]'));
+    });
+    it.each(['Use `%%` to hide', 'Type `<!--`', 'Sensitivity 100%% here', '> ```\n> code', '- ```\n  code', '---', '1. ```\n\t code\n\t```'])('does not let "%s" hide the entries after it', text => {
+        expect(titles(`${text}\n- [A](https://a.org/1)`)).toEqual(['A']);
+    });
+    it('skips a link inside a comment on the same line', () => {
+        const text = '- [ ] %%[No](https://a.org/1)%% [Yes](https://a.org/2) <!-- [No](https://a.org/3) -->';
+        expect(titles(text)).toEqual(['Yes']);
+        expect(linkEntryNote(text, entryKey('https://a.org/2'), '[[N]]')).toBe(text.replace('/2)', '/2) [[N]]'));
     });
 });

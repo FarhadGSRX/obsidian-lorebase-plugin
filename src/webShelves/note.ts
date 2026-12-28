@@ -14,14 +14,17 @@ export interface EntryGroup { title: string; entries: Entry[] }
 export interface ShelfSection { title: string; groups: EntryGroup[] }
 
 const BULLET = /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+)(?:\[(.)\]\s+)?(.*)$/;
-const MARKDOWN_LINK = /(?<!!)\[((?:\\.|\[[^\]]*\]|[^[\]\\])*)\]\(<?(https?:\/\/(?:\\.|\((?:[^()\s]|\([^()\s]*\))*\)|[^()\s\\>])+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\)/i;
+const MARKDOWN_LINK = /(?<!!)\[((?:\\.|\[[^\]]*\]|[^[\]\\])*)\]\(<?(https?:\/\/(?:\\.|\((?:[^()\s]|\([^()\s]*\))*\)|[^()\s\\>])+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/i;
 const BARE_LINK = /<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])>?/i;
 /** The linked note comes straight after the entry's own link. A wikilink anywhere else is the user's own text. */
 const NOTE_LINK = /^\s*\[\[([^\]|#]+)[^\]]*\]\]/;
-const DONE_STAMP = /\s*✅\s*(\d{4}-\d{2}-\d{2})/u;
+/** Only the date that ends the line is the entry's own. */
+const DONE_STAMP = /\s*✅\s*(\d{4}-\d{2}-\d{2})(?=\s*(?:\^[\w-]+\s*)?$)/u;
 const BLOCK_ID = /\s+\^[\w-]+\s*$/;
-const FENCE_OPEN = /^(?:\s|>|[-*+]\s|\d+[.)]\s)*(`{3,}(?!.*`)|~{3,})/;
+const FENCE_OPEN = /^((?:\s|>|[-*+]\s|\d+[.)]\s)*)(`{3,}(?!.*`)|~{3,})/;
 const FENCE_CLOSE = /^[\s>]*(`{3,}|~{3,})\s*$/;
+/** A comment over several lines has to start its line, so that a stray %% in a sentence hides nothing. */
+const COMMENT_OPEN = /^[\s>]*(%%|<!--)/;
 
 interface EntryLine { prefix: string; box: string; done: boolean; body: string; link: { title: string; url: string; end: number } }
 
@@ -35,6 +38,8 @@ export function entryKey(url: string): string {
     }
 }
 
+/** Blanks out comments within the line. The length stays the same, so positions still fit the original. */
+const hideComments = (line: string): string => line.replace(/%%.*?%%|<!--.*?-->/g, comment => ' '.repeat(comment.length));
 const unescape = (text: string): string => text.replace(/\\([!-/:-@[-`{-~])/g, '$1');
 
 function readLink(body: string): EntryLine['link'] | null {
@@ -44,7 +49,8 @@ function readLink(body: string): EntryLine['link'] | null {
         return { title: unescape(markdown[1]).trim() || url, url, end: markdown.index + markdown[0].length };
     }
     const bare = BARE_LINK.exec(body);
-    if (!bare) return null;
+    // An address in link syntax that wasn't read above can't be edited around safely.
+    if (!bare || /\]\($/.test(body.slice(0, bare.index)) || bare[1].includes('](')) return null;
     const after = body.slice(bare.index + bare[0].length).replace(NOTE_LINK, '');
     const around = `${body.slice(0, bare.index)} ${after}`.replace(DONE_STAMP, '').replace(BLOCK_ID, '');
     return { title: around.replace(/^[\s.,:–—-]+|[\s.,:–—-]+$/g, '') || bare[1], url: bare[1], end: bare.index + bare[0].length };
@@ -52,38 +58,46 @@ function readLink(body: string): EntryLine['link'] | null {
 
 function readEntryLine(line: string): EntryLine | null {
     const bullet = BULLET.exec(line);
-    const link = bullet && readLink(bullet[3]);
+    const link = bullet && readLink(hideComments(bullet[3]));
     return link ? { prefix: bullet[1], box: bullet[2] ? `[${bullet[2]}] ` : '', done: bullet[2]?.toLowerCase() === 'x', body: bullet[3], link } : null;
 }
 
 /** Calls back for each line outside the frontmatter, code blocks and comments. A returned string replaces the line. */
 function mapLines(content: string, visit: (line: string) => string | void): string {
     const lines = content.split('\n');
-    let fence = '';
+    const frontmatterEnd = lines[0].trimEnd() === '---' ? lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---') : -1;
+    let fence: { mark: string; endsBefore: (line: string) => boolean } | null = null;
     let commentEnd = '';
-    let frontmatter = lines[0].trimEnd() === '---';
     return lines.map((raw, index) => {
         const ending = raw.endsWith('\r') ? '\r' : '';
         const line = ending ? raw.slice(0, -1) : raw;
-        if (frontmatter) {
-            if (index && line.trimEnd() === '---') frontmatter = false;
+        if (index <= frontmatterEnd) return raw;
+        if (fence && !fence.endsBefore(line)) {
+            if (FENCE_CLOSE.exec(line)?.[1].startsWith(fence.mark)) fence = null;
             return raw;
         }
-        if (fence) {
-            if (FENCE_CLOSE.exec(line)?.[1].startsWith(fence)) fence = '';
-            return raw;
-        }
+        fence = null;
         if (commentEnd) {
             if (line.includes(commentEnd)) commentEnd = '';
             return raw;
         }
-        fence = FENCE_OPEN.exec(line)?.[1] ?? '';
-        if (fence) return raw;
-        const open = /%%|<!--/.exec(line.replace(/%%.*?%%|<!--.*?-->/g, ''));
-        if (open) commentEnd = open[0] === '%%' ? '%%' : '-->';
+        const opening = FENCE_OPEN.exec(line);
+        if (opening) {
+            fence = { mark: opening[2], endsBefore: containerEnd(opening[1]) };
+            return raw;
+        }
+        const comment = COMMENT_OPEN.exec(hideComments(line));
+        if (comment) commentEnd = comment[1] === '%%' ? '%%' : '-->';
         const next = visit(line);
         return typeof next === 'string' ? next + ending : raw;
     }).join('\n');
+}
+
+/** A code block inside a quote or a list item ends with it, even when nothing closes it. */
+function containerEnd(prefix: string): (line: string) => boolean {
+    if (prefix.includes('>')) return line => !/^\s*>/.test(line);
+    const width = (text: string): number => text.replace(/\t/g, '    ').length;
+    return /\S/.test(prefix) ? line => /\S/.test(line) && width(/^\s*/.exec(line)![0]) < width(prefix) : () => false;
 }
 
 const entriesIn = (sections: readonly ShelfSection[]): Entry[] =>
@@ -149,9 +163,9 @@ function append(body: string, text: string): string {
 export function setEntryDone(content: string, key: string, done: boolean, today: string): string {
     return editEntry(content, key, line => {
         if (line.done === done) return null;
-        const { body: text, link } = line;
-        const body = text.slice(0, link.end) + text.slice(link.end).replace(DONE_STAMP, '');
-        return `${line.prefix}[${done ? 'x' : ' '}] ${done ? append(body, `✅ ${today}`) : body}`;
+        const { prefix, body, link } = line;
+        return done ? `${prefix}[x] ${append(body, `✅ ${today}`)}`
+            : `${prefix}[ ] ${body.slice(0, link.end)}${body.slice(link.end).replace(DONE_STAMP, '')}`;
     });
 }
 
