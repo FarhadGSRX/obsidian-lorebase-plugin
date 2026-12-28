@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryKey, countEntries, linkEntryNote, parseShelf, setEntryDone } from '../src/webShelves/note';
+import { addEntries, entryKey, countEntries, linkEntryNote, parseShelf, setEntryDone } from '../src/webShelves/note';
 
 const NOTE = [
     '---', 'url: https://site.org/', '---',
@@ -53,6 +53,11 @@ describe('parseShelf', () => {
 describe('entryKey', () => {
     it('ignores the fragment, a last slash, the scheme and www', () => {
         expect(new Set(['https://a.org/p', 'http://www.a.org/p/', 'https://A.org/p/#top'].map(entryKey)).size).toBe(1);
+    });
+    it('knows a YouTube video by its id', () => {
+        const same = ['https://www.youtube.com/watch?v=aB1', 'https://youtu.be/aB1?t=30', 'https://m.youtube.com/watch?list=PL1&v=aB1&t=9s'];
+        expect(new Set(same.map(entryKey))).toEqual(new Set(['youtube.com/watch?v=aB1']));
+        expect(entryKey('https://www.youtube.com/@StrongMed')).toBe('youtube.com/@StrongMed');
     });
     it('keeps the query, the path case and routes held in the fragment', () => {
         expect(new Set(['https://a.org/p', 'https://a.org/p?x=1', 'https://a.org/P', 'https://a.org/p#/r', 'https://a.org/p#!r'].map(entryKey)).size).toBe(5);
@@ -159,6 +164,49 @@ describe('unusual Markdown', () => {
     });
 });
 
+describe('addEntries', () => {
+    const item = (n: number, year = '2026') => ({ title: `T${n}`, url: `https://x.org/${n}`, year });
+    const row = (n: number) => `- [ ] [T${n}](https://x.org/${n})`;
+
+    it('makes a section for each year in an empty note, newest first', () => {
+        expect(addEntries('---\nfeed: f\n---\n', [item(3), item(2), item(1, '2025')]))
+            .toEqual({ added: 3, content: `---\nfeed: f\n---\n\n## 2026\n\n${row(3)}\n${row(2)}\n\n## 2025\n\n${row(1)}\n` });
+    });
+    it('puts new entries above the others of that year, and leaves out those already there', () => {
+        const note = `## 2026\n\nMy words\n\n- [x] [Mine](https://www.x.org/2/) ✅ 2026-01-01\n${row(1)}\n`;
+        expect(addEntries(note, [item(3), item(2), item(1)])).toEqual({ added: 1, content: note.replace('- [x]', `${row(3)}\n- [x]`) });
+    });
+    it('returns the same note when nothing is new, and counts a repeated item once', () => {
+        const note = `${row(1)}\n`;
+        expect(addEntries(note, [item(1)])).toEqual({ added: 0, content: note });
+        expect(addEntries('', [item(1), item(1)]).added).toBe(1);
+    });
+    it('keeps the years in order, above sections that are not years', () => {
+        const note = '# Channel\n## 2027\n- a\n## 2025\n- b\n## Topic\n- c';
+        expect(addEntries(note, [item(1)]).content).toBe(`# Channel\n## 2027\n- a\n\n## 2026\n\n${row(1)}\n\n## 2025\n- b\n## Topic\n- c\n`);
+        expect(addEntries(note, [item(1, '2024')]).content).toBe(`# Channel\n## 2027\n- a\n## 2025\n- b\n\n## 2024\n\n${row(1)}\n\n## Topic\n- c\n`);
+    });
+    it('does not split a nested list, and keeps line endings', () => {
+        const note = '## 2026\r\n- Topic\r\n\t- [ ] [In](https://x.org/9)\r\n';
+        expect(addEntries(note, [item(1)]).content).toBe(`## 2026\r\n\r\n${row(1)}\r\n\r\n- Topic\r\n\t- [ ] [In](https://x.org/9)\r\n`);
+        expect(addEntries('a\r\n## 2026', [item(1)]).content).toBe(`a\r\n## 2026\r\n\r\n${row(1)}\r\n\r\n`);
+    });
+    it('writes any title and address so that they read back the same', () => {
+        const titles = ['A [b] c]', '%%x%% <!-- y --> z', '`code` #task \\ $5', '**b** ~~s~~ ==h== [[w]]', '] (z)', 'last'];
+        const urls = ['https://x.org/a(b', 'https://x.org/a b', 'https://x.org/a(b)c', 'https://x.org/?a=<b>', 'https://x.org/a\\b', 'https://x.org/%%a%%'];
+        const { content, added } = addEntries('', titles.map((title, n) => ({ title, url: urls[n], year: '2026' })));
+        const entries = parseShelf(content)[0].groups[0].entries;
+        expect(added).toBe(6);
+        expect(entries.map(entry => entry.title)).toEqual(titles);
+        expect(entries.map(entry => entry.url)).toEqual(['https://x.org/a%28b', 'https://x.org/a%20b', 'https://x.org/a(b)c', 'https://x.org/?a=%3Cb%3E', 'https://x.org/a\\b', 'https://x.org/%25%25a%25%25']);
+        expect(content).not.toMatch(/(^|[^\\])#task/m);
+        expect(addEntries(content, titles.map((title, n) => ({ title, url: urls[n], year: '2026' }))).added).toBe(0);
+    });
+    it('refuses a note whose end is hidden by an open code block or comment', () => {
+        for (const note of ['```\ncode\n', '%%\nremark\n']) expect(() => addEntries(note, [item(1)])).toThrow();
+    });
+});
+
 it('changes only what it should in 3000 random notes', () => {
     let seed = 47;
     const pick = <T,>(items: T[]): T => items[Math.floor(((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * items.length)];
@@ -167,7 +215,7 @@ it('changes only what it should in 3000 random notes', () => {
     const word = () => pick(['', 'text', '[[Mine]]', '✅ 2020-01-01', '%%c%%', '<!-- c -->', '`%%`', '(x)']);
     const line = () => pick([
         () => `${pick(['- [ ] ', '- [x] ', '- [ ] ', '> - [ ] ', '\t- [ ] '])}${[word(), link(), word(), pick(['', link()]), word()].filter(Boolean).join(' ')}${pick(['', ' ^id'])}`,
-        () => pick(['## S', '', 'text', '```', '- ```', '> ```', '%%', '---']),
+        () => pick(['## S', '## 2026', '', 'text', '```', '- ```', '> ```', '%%', '---']),
     ])();
     for (let round = 0; round < 3000; round++) {
         const text = Array.from({ length: 6 }, line).join(pick(['\n', '\r\n']));
@@ -177,5 +225,12 @@ it('changes only what it should in 3000 random notes', () => {
         expect(linked.split('\n').filter((row, index) => row !== text.split('\n')[index]), text).toHaveLength(1);
         if (!entry.note) expect(linkEntryNote(linked, entry.key, null)).toBe(text);
         if (!entry.done) expect(setEntryDone(setEntryDone(text, entry.key, true, '2026-12-28'), entry.key, false, '')).toBe(text);
+        let grown = '';
+        try { grown = addEntries(text, [{ title: 'New', url: 'https://new.org/1', year: '2026' }]).content; } catch { continue; }
+        const rows = grown.split(/\r?\n/);
+        const kept = text.split(/\r?\n/).every(row => { const at = rows.indexOf(row); return at >= 0 && rows.splice(0, at + 1).length > 0; });
+        expect(kept, text).toBe(true);
+        const read = (content: string) => parseShelf(content).flatMap(section => section.groups.flatMap(group => group.entries)).filter(({ url }) => url !== 'https://new.org/1');
+        expect(read(grown), text).toEqual(read(text));
     }
 });

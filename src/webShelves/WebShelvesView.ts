@@ -1,5 +1,5 @@
 import { FuzzySuggestModal, ItemView, Menu, Notice, setIcon, TFile, type App, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
-import { countEntries, type Entry, type ShelfSection } from './note';
+import { countEntries, entriesIn, type Entry, type ShelfSection } from './note';
 import type { WebShelf, WebShelfService } from './WebShelfService';
 import { WEB_SHELVES_ICON } from '../mediaPresentation';
 
@@ -59,7 +59,11 @@ export class WebShelvesView extends ItemView {
 
     async onOpen(): Promise<void> {
         const changed = (file: { path: string }): void => { if (this.service.contains(file.path)) void this.refresh(); };
-        this.registerEvent(this.app.metadataCache.on('changed', changed));
+        this.registerEvent(this.app.metadataCache.on('changed', file => {
+            const page = this.service.pageOf(file);
+            if (page && this.shelves.some(shelf => entriesIn(shelf.sections).some(entry => entry.key === page))) void this.refresh();
+            else changed(file);
+        }));
         this.registerEvent(this.app.vault.on('delete', changed));
         this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
             if (this.shelfPath === oldPath) this.shelfPath = file.path;
@@ -153,7 +157,7 @@ export class WebShelvesView extends ItemView {
     }
 
     private updateHeader(header: HTMLElement, shelf: WebShelf): void {
-        const showing = [shelf.path, shelf.url].join('\n');
+        const showing = [shelf.path, shelf.url, shelf.feed].join('\n');
         if (header.dataset.showing === showing) return;
         header.dataset.showing = showing;
         header.empty();
@@ -162,6 +166,12 @@ export class WebShelvesView extends ItemView {
         if (shelf.url) {
             const link = header.createEl('a', { cls: 'clickable-icon', attr: { href: shelf.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open its page' } });
             setIcon(link, 'external-link');
+        }
+        if (shelf.feed) {
+            const check = iconButton(header, 'refresh-cw', 'Check for new entries', 'clickable-icon', () => {
+                check.disabled = true;
+                void this.checkFeed(shelf).finally(() => { check.disabled = false; });
+            });
         }
         iconButton(header, 'file-text', 'Open the note', 'clickable-icon', () => { void this.app.workspace.openLinkText(shelf.path, '', 'tab'); });
     }
@@ -232,7 +242,7 @@ export class WebShelvesView extends ItemView {
         check.setAttribute('aria-checked', String(entry.done));
         row.createEl('a', { cls: 'lorebase-shelf-entry-title', text: entry.title, attr: { href: entry.url, target: '_blank', rel: 'noopener' } });
         if (entry.doneOn) row.createSpan({ cls: 'lorebase-shelf-done-on', text: entry.doneOn });
-        const { note } = entry;
+        const note = entry.note ?? entry.foundNote;
         if (note) iconButton(row, 'file-text', `Open ${note}`, 'lorebase-shelf-note clickable-icon', () => { void this.app.workspace.openLinkText(note, shelf.path, 'tab'); });
         iconButton(row, 'more-horizontal', `More for ${entry.title}`, 'lorebase-shelf-more clickable-icon', event => this.showEntryMenu(event, shelf, entry));
         for (const el of Array.from(row.querySelectorAll<HTMLElement>('button, a'))) el.dataset.focus = `${el.className}\n${place}`;
@@ -245,6 +255,17 @@ export class WebShelvesView extends ItemView {
         }));
         if (entry.note) menu.addItem(item => item.setTitle('Remove linked note').setIcon('unlink').onClick(() => { void this.save(this.service.linkNote(shelf.path, entry.key, null)); }));
         menu.showAtMouseEvent(event);
+    }
+
+    private async checkFeed(shelf: WebShelf): Promise<void> {
+        try {
+            const { added, gap } = await this.service.checkFeed(shelf);
+            new Notice(added ? `${shelf.name}: ${added} new.${gap ? ' The feed lists only its latest entries, so some older ones may be missing.' : ''}` : `${shelf.name}: nothing new.`);
+        } catch (error) {
+            console.error('Could not check the feed', error);
+            new Notice(`Could not check ${shelf.name} for new entries. ${error instanceof Error ? error.message : ''}`);
+        }
+        await this.refresh();
     }
 
     private async save(change: Promise<void>): Promise<void> {

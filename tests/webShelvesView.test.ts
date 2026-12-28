@@ -28,7 +28,7 @@ vi.mock('obsidian', async importOriginal => ({
     Notice: class { constructor(text: string) { notices.push(text); } },
     normalizePath: (path: string) => path.replace(/\/+$/, ''),
 }));
-import { TFile } from 'obsidian';
+import { TFile, __setRequestUrlMock } from './mocks/obsidian';
 import { WebShelvesView } from '../src/webShelves/WebShelvesView';
 import { WebShelfService } from '../src/webShelves/WebShelfService';
 import { installStatisticsDom } from './helpers/statisticsDom';
@@ -39,7 +39,8 @@ function fixture(files: Record<string, string>, folder = 'Web') {
     const store = new Map(Object.entries(files));
     const handlers: Record<string, (...args: unknown[]) => void> = {};
     const on = (name: string, handler: (...args: unknown[]) => void) => { handlers[name] = handler; return {}; };
-    const frontmatter: Record<string, string> = { url: 'https://s.org' };
+    const frontmatter: Record<string, unknown> = { url: 'https://s.org' };
+    const notes: Record<string, Record<string, unknown>> = {};
     const file = (path: string) => new TFile(path, path.split('/').pop()!.replace(/\.md$/, ''));
     const vault = {
         getMarkdownFiles: () => [...store.keys()].map(file),
@@ -48,10 +49,10 @@ function fixture(files: Record<string, string>, folder = 'Web') {
         process: vi.fn(async (f: TFile, edit: (text: string) => string) => { store.set(f.path, edit(store.get(f.path)!)); }),
         on,
     };
-    const app = { vault, metadataCache: { getFileCache: () => ({ frontmatter }), fileToLinktext: (f: TFile) => f.basename, on }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
+    const app = { vault, metadataCache: { getFileCache: (f: TFile) => ({ frontmatter: notes[f.path] ?? (f.path.startsWith(`${folder}/`) ? frontmatter : undefined) }), fileToLinktext: (f: TFile) => f.basename, on }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
     const service = new WebShelfService(app as never, () => folder);
     const view = new WebShelvesView({ app } as never, service, () => null, () => undefined);
-    return { view, store, vault, app, file, handlers, frontmatter, root: view.contentEl };
+    return { view, store, vault, app, file, handlers, frontmatter, notes, root: view.contentEl };
 }
 const text = (root: ParentNode, selector: string) => [...root.querySelectorAll(selector)].map(node => node.textContent);
 const click = (root: ParentNode, selector: string, index = 0) => root.querySelectorAll<HTMLElement>(selector)[index].click();
@@ -164,6 +165,70 @@ describe('web shelves screen', () => {
         click(root, '.lorebase-shelf-more');
         menus[1].find(item => item.title === 'Remove linked note')!.click(); await settle();
         expect(store.get('Web/IBCC.md')).toBe(IBCC);
+    });
+    const noteButtons = (root: ParentNode) => [...root.querySelectorAll('.lorebase-shelf-note')].map(el => el.getAttribute('aria-label'));
+    it('shows a note from anywhere in the vault that names the page, without writing to the shelf', async () => {
+        const { view, root, store, notes, app, vault } = fixture({ 'Web/IBCC.md': IBCC, 'Lit/Storm.md': '', 'Clips/T.md': '', 'Other.md': '' });
+        Object.assign(notes, { 'Lit/Storm.md': { URL: 'http://www.s.org/storm/' }, 'Clips/T.md': { source: 'https://s.org/torsade#top' }, 'Other.md': { url: 'https://s.org/else', source: ['x'] } });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        expect(noteButtons(root)).toEqual(['Open Lit/Storm.md', 'Open Clips/T.md']);
+        click(root, '.lorebase-shelf-note');
+        expect(app.workspace.openLinkText).toHaveBeenCalledWith('Lit/Storm.md', 'Web/IBCC.md', 'tab');
+        click(root, '.lorebase-shelf-more');
+        expect(menus[0].map(item => item.title)).toEqual(['Link a note…']);
+        expect(store.get('Web/IBCC.md')).toBe(IBCC);
+        expect(vault.process).not.toHaveBeenCalled();
+    });
+    it('prefers the note linked by hand', async () => {
+        const { view, root, notes } = fixture({ 'Web/IBCC.md': IBCC.replace('/storm)', '/storm) [[Mine]]'), 'Lit.md': '' });
+        notes['Lit.md'] = { url: 'https://s.org/storm' };
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        expect(noteButtons(root)).toEqual(['Open Mine']);
+    });
+    it('shows a note as soon as it joins the vault, and reads nothing again for unrelated ones', async () => {
+        const { view, root, store, notes, handlers, file, vault } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        const reads = vi.spyOn(vault, 'cachedRead');
+        store.set('In.md', ''); notes['In.md'] = { source: 'https://elsewhere.org' }; handlers.changed(file('In.md')); await settle();
+        expect(reads).not.toHaveBeenCalled();
+        notes['In.md'] = { source: 'https://s.org/storm' }; handlers.changed(file('In.md')); await settle();
+        expect(noteButtons(root)).toEqual(['Open In.md']);
+    });
+    const feedOf = (...pages: string[]) => `<rss><channel>${pages.map(page => `<item><title>${page}</title><pubDate>1 Jun 2026</pubDate><enclosure url="https://s.org/${page}"/></item>`).join('')}</channel></rss>`;
+    const checkButton = (root: ParentNode) => root.querySelector<HTMLButtonElement>('[aria-label="Check for new entries"]');
+    it('adds what is new in the feed, and says when some may be missing', async () => {
+        const { view, root, store, frontmatter } = fixture({ 'Web/IBCC.md': IBCC });
+        frontmatter.feed = 'https://s.org/feed';
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        __setRequestUrlMock(() => ({ text: feedOf('new', 'storm') }));
+        checkButton(root)!.click(); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(`## 2026\n\n- [ ] [new](https://s.org/new)\n\n${IBCC}`);
+        expect(text(root, '.lorebase-shelf-section-title')[0]).toBe('2026');
+        checkButton(root)!.click(); await settle();
+        __setRequestUrlMock(() => ({ text: feedOf('z', 'y') }));
+        checkButton(root)!.click(); await settle();
+        expect(notices).toEqual(['IBCC: 1 new.', 'IBCC: nothing new.', expect.stringMatching(/^IBCC: 2 new\. .*missing/)]);
+    });
+    it('says nothing about missing entries when it fills an empty shelf', async () => {
+        const { view, root, frontmatter } = fixture({ 'Web/New.md': '' });
+        frontmatter.feed = 'https://s.org/feed';
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        __setRequestUrlMock(() => ({ text: feedOf('a', 'b') }));
+        checkButton(root)!.click(); await settle();
+        expect(notices).toEqual(['New: 2 new.']);
+    });
+    it('leaves the note alone when the feed cannot be read, and shows no button without a feed', async () => {
+        const { view, root, store, frontmatter, vault } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        expect(checkButton(root)).toBeNull();
+        frontmatter.feed = 'https://s.org/feed'; await view.refresh();
+        __setRequestUrlMock(() => ({ text: '<html/>' }));
+        vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+        checkButton(root)!.click(); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(IBCC);
+        expect(vault.process).not.toHaveBeenCalled();
+        expect(notices[0]).toMatch(/^Could not check IBCC/);
+        expect(checkButton(root)!.disabled).toBe(false);
     });
     it('keeps the keyboard on the row that was ticked', async () => {
         const { view, root } = fixture({ 'Web/IBCC.md': IBCC });

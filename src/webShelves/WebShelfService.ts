@@ -1,5 +1,6 @@
-import { normalizePath, TFile, type App } from 'obsidian';
-import { linkEntryNote, parseShelf, setEntryDone, type ShelfSection } from './note';
+import { normalizePath, requestUrl, TFile, type App } from 'obsidian';
+import { parseFeed } from './feed';
+import { addEntries, countEntries, entriesIn, entryKey, linkEntryNote, parseShelf, setEntryDone, type ShelfSection } from './note';
 
 export interface WebShelf {
     path: string;
@@ -8,6 +9,8 @@ export interface WebShelf {
     group: string;
     url: string | null;
     cover: string | null;
+    /** Where new entries are announced: a podcast's RSS feed or a YouTube channel's feed. */
+    feed: string | null;
     sections: ShelfSection[];
 }
 
@@ -15,6 +18,8 @@ function today(): string {
     const now = new Date();
     return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(part => String(part).padStart(2, '0')).join('-');
 }
+
+const webAddress = (value: unknown): string | null => typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
 
 /** Each note in the folder is one shelf: a website, a podcast or a video channel. The notes are the only record: nothing is kept in the plugin's data. */
 export class WebShelfService {
@@ -26,8 +31,10 @@ export class WebShelfService {
     }
 
     async load(): Promise<WebShelf[]> {
-        const files = this.app.vault.getMarkdownFiles().filter(file => this.contains(file.path));
-        const shelves = await Promise.all(files.map(file => this.read(file)));
+        const files = this.app.vault.getMarkdownFiles();
+        const shelves = await Promise.all(files.filter(file => this.contains(file.path)).map(file => this.read(file)));
+        const notes = new Map(files.map(file => [this.pageOf(file), file.path]));
+        for (const entry of shelves.flatMap(shelf => entriesIn(shelf.sections))) entry.foundNote = notes.get(entry.key) ?? null;
         return shelves.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
     }
 
@@ -40,20 +47,42 @@ export class WebShelfService {
         return this.edit(path, content => linkEntryNote(content, key, link));
     }
 
+    /** `gap` means that nothing in the feed was known yet, so entries older than the feed may be missing. */
+    async checkFeed(shelf: WebShelf): Promise<{ added: number; gap: boolean }> {
+        const items = parseFeed((await requestUrl({ url: shelf.feed! })).text);
+        let added = 0;
+        let hadEntries = false;
+        await this.edit(shelf.path, content => {
+            hadEntries = countEntries(parseShelf(content)).total > 0;
+            const result = addEntries(content, items);
+            added = result.added;
+            return result.content;
+        });
+        return { added, gap: added > 0 && added === items.length && hadEntries };
+    }
+
+    /** The page that a note elsewhere in the vault is about, from its own properties. `source` is Obsidian Web Clipper's name for it. */
+    pageOf(file: TFile): string | null {
+        if (this.contains(file.path)) return null;
+        const properties = Object.entries(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {});
+        const address = properties.find(([name, value]) => /^(url|source)$/i.test(name) && webAddress(value));
+        return address ? entryKey(address[1] as string) : null;
+    }
+
     private groupOf(path: string): string {
         const [group, ...rest] = path.slice(normalizePath(this.getFolder().trim()).length + 1).split('/');
         return rest.length ? group : '';
     }
 
     private async read(file: TFile): Promise<WebShelf> {
-        const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
-        const { url, cover } = (frontmatter ?? {}) as Record<string, unknown>;
+        const { url, cover, feed } = (this.app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>;
         return {
             path: file.path,
             name: file.basename,
             group: this.groupOf(file.path),
-            url: typeof url === 'string' && /^https?:\/\//i.test(url) ? url : null,
+            url: webAddress(url),
             cover: typeof cover === 'string' && cover.trim() ? cover : null,
+            feed: webAddress(feed),
             sections: parseShelf(await this.app.vault.cachedRead(file)),
         };
     }

@@ -7,6 +7,16 @@ Last Updated: 2026-12-27
 
 > Append-only, reverse-chron. Each entry: date · decision · rationale · alternatives rejected.
 
+## 2026-12-28 · Web Shelves tracks what's done, and only recognizes notes
+
+**Decision.** The checklist stays the record of what a site, channel or podcast holds and what fg has finished. When a note anywhere in the vault names an entry's address in its `url` or `source` property, the entry shows a link to it. The match is made each time the shelves load and is never written down. New episodes come from the shelf's `feed:`, when fg clicks the refresh button.
+
+**Rationale.** fg asked why the websites don't use Bases and Lorebase's own features, as his movies do. A Base has one row for each note and can't read a checklist inside one, and a note for every article would mean 1,868 nearly empty ones. He chose notes for "only the ones i care about, keep the checklist", then said they will come in through Obsidian Web Clipper and `0-Inbox`, and that "tracking completion is more important than linking everything for no practical reason".
+
+**Alternatives rejected.** A "Create a note" button with templates and a Base over those notes: built, then removed the same day at fg's word, because Web Clipper already does it. Writing the found link into the shelf: an edit to his note that has to be kept right. Ticking an entry when its note arrives: a clipped page isn't a read one. Checking feeds on opening: three synced machines could each write the same episodes.
+
+**Consequences.** Plain Bases should have been compared in the first design, and wasn't. YouTube's feed lists only the latest 15 videos, so the script writes a channel's first list, and the screen says so when some may have been missed. A row fg deletes comes back at the next check while the feed still lists it.
+
 ## 2026-12-27 · Web Shelves is its own screen, and the note is the record
 
 **Decision.** Websites, podcasts and video channels share one new screen, Web Shelves. Each is a Markdown note of links under headings, and ticking an entry edits that note. The code lives in `src/webShelves/`. Cards are grouped by subfolder.

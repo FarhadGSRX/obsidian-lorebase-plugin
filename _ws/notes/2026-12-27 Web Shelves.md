@@ -1,7 +1,7 @@
 ---
 Type: info
 Date Created: 2026-12-27
-Last Updated: 2026-12-27
+Last Updated: 2026-12-28
 ---
 # Web Shelves
 
@@ -32,7 +32,7 @@ One screen for all three kinds, with cards grouped by subfolder. One card per si
 
 ## Out of scope
 
-Libraries fully defined by the user. Adding or refreshing a shelf from inside the plugin, new podcast and video episodes included: that comes next. Ratings, covers fetched from the web, statistics and custom groups for shelves. Conforming `shelves/`.
+Libraries fully defined by the user. Adding a shelf from inside the plugin. Ratings, covers fetched from the web, statistics and custom groups for shelves. Conforming `shelves/`.
 
 ## Two designs
 
@@ -48,6 +48,7 @@ A lost because the merge cost never ends and most of what it brings isn't wanted
 ---
 url: https://example.org/contents
 cover: optional image, a vault path or an address
+feed: optional, a podcast's RSS feed or a YouTube channel's feed
 ---
 ## Section
 ### Subsection
@@ -60,5 +61,18 @@ cover: optional image, a vault path or an address
 The linked note is the wikilink straight after the address. Any other wikilink is the user's own text, and is never changed. Code blocks and comments are skipped.
 
 An entry is its page address without the part after `#`, so two links into one chapter are one entry.
+
+## Second round, 2026-12-28
+
+fg's words: "We can follow the same pattern for Youtube Channels and Podcasts too then", and later: "I'm not sure we need another button or process apart from recognizing and linking a litnote joining the vault to its source shelf. this also isn't a requirement at all [...] tracking completion is more important than linking everything".
+
+**Done means**
+
+1. A shelf with a `feed` has a refresh button. New items go at the top of a `## <year>` section. No line already in the note changes, and checking twice adds nothing.
+2. A podcast's whole feed fills an empty shelf. The script writes a YouTube channel's first list, under the channel's own playlists.
+3. An entry shows a link to a note elsewhere in the vault whose `url` or `source` property is the entry's address. It appears when the note joins the vault. Nothing is written, and a note linked by hand comes first.
+4. A YouTube video is one entry, whatever form its address takes.
+
+**When it goes wrong:** an address that isn't a feed, or a note whose end is inside an open code block: nothing is written, and a message says why.
 
 `_ws/scripts/site-list.mjs` writes the first version of a site's note from its contents pages. IBCC's page (2026-12-14) lists 289 chapters in 413 rows, because some sit under more than one heading.

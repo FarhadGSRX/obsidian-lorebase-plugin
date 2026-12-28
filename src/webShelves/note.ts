@@ -1,5 +1,7 @@
 /** Reads and edits a shelf note: `## Section`, `### Subsection`, then `- [ ] [Title](address)`. */
 
+import type { FeedItem } from './feed';
+
 export interface Entry {
     key: string;
     title: string;
@@ -9,10 +11,13 @@ export interface Entry {
     doneOn: string | null;
     /** Link path of the user's own note about the entry. */
     note: string | null;
+    /** Path of a note elsewhere in the vault that names this page. Found again at each load, never written down. */
+    foundNote?: string | null;
 }
 export interface EntryGroup { title: string; entries: Entry[] }
 export interface ShelfSection { title: string; groups: EntryGroup[] }
 
+const HEADING = /^(#{1,6})\s+(.*?)\s*#*$/;
 const BULLET = /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+)(?:\[(.)\]\s+)?(.*)$/;
 const MARKDOWN_LINK = /(?<!!)\[((?:\\.|\[[^\]]*\]|[^[\]\\])*)\]\(<?(https?:\/\/(?:\\.|\((?:[^()\s]|\([^()\s]*\))*\)|[^()\s\\>])+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/i;
 const BARE_LINK = /<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])>?/i;
@@ -31,7 +36,9 @@ interface EntryLine { prefix: string; box: string; done: boolean; body: string; 
 /** Two links into one page are one entry, so the fragment is dropped unless it holds the route. */
 export function entryKey(url: string): string {
     try {
-        const { host, pathname, search, hash } = new URL(url);
+        const { host, pathname, search, searchParams, hash } = new URL(url);
+        const video = /^((www|m)\.)?youtube\.com$/.test(host) && pathname === '/watch' ? searchParams.get('v') : host === 'youtu.be' ? pathname.slice(1) : null;
+        if (video) return `youtube.com/watch?v=${video}`;
         return host.replace(/^www\./, '') + pathname.replace(/\/+$/, '') + search + (/^#[/!]/.test(hash) ? hash : '');
     } catch {
         return url;
@@ -63,7 +70,7 @@ function readEntryLine(line: string): EntryLine | null {
 }
 
 /** Calls back for each line outside the frontmatter, code blocks and comments. A returned string replaces the line. */
-function mapLines(content: string, visit: (line: string) => string | void): string {
+function mapLines(content: string, visit: (line: string, index: number) => string | void): string {
     const lines = content.split('\n');
     const frontmatterEnd = lines[0].trimEnd() === '---' ? lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---') : -1;
     let fence: { mark: string; endsBefore: (line: string) => boolean } | null = null;
@@ -88,7 +95,7 @@ function mapLines(content: string, visit: (line: string) => string | void): stri
         }
         const comment = COMMENT_OPEN.exec(hideComments(line));
         if (comment) commentEnd = comment[1] === '%%' ? '%%' : '-->';
-        const next = visit(line);
+        const next = visit(line, index);
         return typeof next === 'string' ? next + ending : raw;
     }).join('\n');
 }
@@ -100,7 +107,7 @@ function containerEnd(prefix: string): (line: string) => boolean {
     return /\S/.test(prefix) ? line => /\S/.test(line) && width(/^\s*/.exec(line)![0]) < width(prefix) : () => false;
 }
 
-const entriesIn = (sections: readonly ShelfSection[]): Entry[] =>
+export const entriesIn = (sections: readonly ShelfSection[]): Entry[] =>
     sections.flatMap(section => section.groups.flatMap(group => group.entries));
 
 export function parseShelf(content: string): ShelfSection[] {
@@ -108,7 +115,7 @@ export function parseShelf(content: string): ShelfSection[] {
     let section = '';
     let group = '';
     mapLines(content, line => {
-        const heading = /^(#{1,6})\s+(.*?)\s*#*$/.exec(line);
+        const heading = HEADING.exec(line);
         if (heading) {
             if (heading[1].length <= 2) { section = heading[1].length === 2 ? heading[2] : ''; group = ''; }
             else group = heading[2];
@@ -182,4 +189,61 @@ export function linkEntryNote(content: string, key: string, noteLink: string | n
         changed = true;
         return prefix + box + body.slice(0, link.end) + (noteLink ? ` ${noteLink}` : '') + after.replace(NOTE_LINK, '');
     });
+}
+
+/** The address is changed only when it wouldn't read back as it is. */
+function newRow({ title, url }: FeedItem): string {
+    const start = `- [ ] [${title.replace(/[\\[\]<`*#$~=]|(?<=<)!|%(?=%)|(?<=%)%/g, '\\$&')}](`;
+    const row = `${start}${url})`;
+    return readEntryLine(row)?.link.url === url ? row : `${start}${url.replace(/[\s()<>\\]|%(?=%)|(?<=%)%/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)})`;
+}
+
+const keyOfRow = (row: string): string => entryKey(readEntryLine(row)!.link.url);
+
+/** Adds the items the note doesn't list yet to a `## 2026` section for their year, in the order given. Nothing else in the note changes. */
+export function addEntries(content: string, items: readonly FeedItem[]): { content: string; added: number } {
+    const known = new Set(entriesIn(parseShelf(content)).map(entry => entry.key));
+    const years = new Map<string, string[]>();
+    let added = 0;
+    for (const item of items) {
+        const row = newRow(item);
+        const key = keyOfRow(row);
+        if (known.has(key)) continue;
+        known.add(key);
+        added++;
+        years.set(item.year, [...years.get(item.year) ?? [], row]);
+    }
+    let next = content;
+    for (const [year, rows] of years) next = addToYear(next, year, rows);
+    // Rows that can't be read back would be added again at every check.
+    const readable = new Set(entriesIn(parseShelf(next)).map(entry => entry.key));
+    if ([...known].some(key => !readable.has(key))) throw new Error('The end of the note is inside a code block or a comment.');
+    return { content: next, added };
+}
+
+function addToYear(original: string, year: string, rows: readonly string[]): string {
+    const ending = original.includes('\r\n') ? '\r' : '';
+    const content = !original || original.endsWith('\n') ? original : `${original}${ending}\n`;
+    const lines = content.split('\n');
+    let own = -1;
+    let ownList: 'none' | 'other' | number = 'none';
+    let below = -1;
+    let inOwn = false;
+    mapLines(content, (line, index) => {
+        const heading = HEADING.exec(line);
+        if (heading) {
+            const [, { length: level }, title] = heading;
+            inOwn = own < 0 && level === 2 && title === year;
+            if (inOwn) own = index;
+            else if (below < 0 && level === 2 && !(/^\d{4}$/.test(title) && title > year)) below = index;
+        } else if (inOwn && ownList === 'none' && /^[-*+]\s/.test(line)) ownList = readEntryLine(line) ? index : 'other';
+    });
+    const insert = (at: number, added: readonly string[]): string =>
+        [...lines.slice(0, at), ...added.map(line => line + ending), ...lines.slice(at)].join('\n');
+    if (own >= 0) return typeof ownList === 'number' ? insert(ownList, rows) : insert(own + 1, ['', ...rows, '']);
+    const section = [`## ${year}`, '', ...rows];
+    if (below >= 0) return insert(below, [...(below > 0 && lines[below - 1].trim() ? [''] : []), ...section, '']);
+    const text = content.trimEnd();
+    const gap = text ? `${ending}\n${ending}\n` : '';
+    return text + gap + section.join(`${ending}\n`) + `${ending}\n`;
 }
