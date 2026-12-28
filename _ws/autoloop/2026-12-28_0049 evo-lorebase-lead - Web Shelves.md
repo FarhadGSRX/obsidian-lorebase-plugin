@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-28 00:49
+Last Updated: 2026-12-28 16:25
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -9,17 +9,15 @@ Status: 🤖
 
 ## Current state
 
-**Objective.** fg's mission: "custom libraries" for Lorebase. It began with critical care websites he reads article by article, and he has added podcasts and educational YouTube channels.
+**Objective.** fg's mission: track what he learns from in Lorebase. That's critical care websites, YouTube channels and podcasts, item by item.
 
-**Where it stands.** Web Shelves is built, checked twice, pushed on `fg-main`, and installed in fg's vault on 2026-12-28 with his direct OK. It has never run in the real Obsidian app. Design and "done" list: `_ws/notes/2026-12-27 Web Shelves.md`. Tasks: `_ws/worklist/tasks.md`.
+**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The second build (source `2a54abf`: refresh button for feeds, automatic links to notes) was installed on 2026-12-28 at 16:24 with his OK. It has never run in the real Obsidian app. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
 
-**Next action.** Nothing until fg answers. When he does: fix what he reports from the real app first, then build podcasts and YouTube.
+**Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
 
-**Waiting on fg**
-1. Set the folder in Settings → Lorebase → Media to `Medicine/_ws/WebShelves`, then try the screen.
-2. Which podcast and which YouTube channel to start with.
+**Waiting on fg.** Quit and reopen Obsidian on each machine, set the folder in Settings → Lorebase → Media, and try it.
 
-**In flight.** No jobs, timers or half-finished edits.
+**In flight.** Nothing that needs picking up.
 
 ## Log
 
@@ -34,4 +32,10 @@ Status: 🤖
 - 2026-12-28 00:49 [gotcha] Any change to `src/webShelves/note.ts` edits fg's own writing. Run the random-notes test, and have a fresh checker try to break it: both earlier checks found bugs my own tests had passed.
 - 2026-12-28 00:49 [gotcha] OMT's tests run on Evo 13:00 to about 17:30 on 2026-12-28, and 23:00 to 08:00. In those hours run vitest with `--maxWorkers=2` or 3 at low priority.
 - 2026-12-28 00:49 [gotcha] `hc exec` from Git Bash needs `MSYS_NO_PATHCONV=1`, or it rewrites the paths. Pipe a script in with `-i`.
-- 2026-12-28 00:49 [gotcha] The two other machines' clones are at 363a16f. Later commits only touch a test and notes, so pull there with the next code change.
+- 2026-12-28 16:25 [instruction] fg: "tracking completion is more important than linking everything for no practical reason". Notes come in through Obsidian Web Clipper and `0-Inbox`, so don't build a way to make them.
+- 2026-12-28 16:25 [instruction] fg chose Strong Medicine as the first YouTube channel and IBCC as the first podcast.
+- 2026-12-28 16:25 [dropped] "Create a note" with templates and a Base over those notes: built, then removed the same day.
+- 2026-12-28 16:25 [fact] Obsidian loads a plugin only when it starts or the plugin is switched on. On 2026-12-28 the Obsidian on CX1 had been open since Dec 26 and didn't have Lorebase loaded at all. Say "quit and reopen" with every install.
+- 2026-12-28 16:25 [fact] `C:/Apps/Obsidian/Obsidian.com commands` on CX1 lists the running app's commands, which shows what is loaded. The Mac's CLI crashed over `hc exec`.
+- 2026-12-28 16:25 [fact] happy-dom can't parse CDATA in XML, so test feeds in headless Edge (`~/.cache/lorebase-preview/feedcheck/`).
+- 2026-12-28 16:25 [fact] Backup from before the second install: `~/Backups/2026-12-28-lorebase-before-feeds/plugin/`. Its `data.json` may hold logins: never open or print it.
