@@ -158,3 +158,24 @@ describe('unusual Markdown', () => {
         expect(linkEntryNote(text, entryKey('https://a.org/2'), '[[N]]')).toBe(text.replace('/2)', '/2) [[N]]'));
     });
 });
+
+it('changes only what it should in 3000 random notes', () => {
+    let seed = 47;
+    const pick = <T,>(items: T[]): T => items[Math.floor(((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32) * items.length)];
+    const urls = ['https://a.org/1', 'https://a.org/1#x', 'https://a.org/2', 'https://b.org/(q(r)s)'];
+    const link = () => pick([(url: string) => `[A](${url})`, (url: string) => `[B [c]](${url} "t" )`, (url: string) => `[bad](${url} (t))`, (url: string) => `![i](${url})`, (url: string) => url])(pick(urls));
+    const word = () => pick(['', 'text', '[[Mine]]', '✅ 2020-01-01', '%%c%%', '<!-- c -->', '`%%`', '(x)']);
+    const line = () => pick([
+        () => `${pick(['- [ ] ', '- [x] ', '- [ ] ', '> - [ ] ', '\t- [ ] '])}${[word(), link(), word(), pick(['', link()]), word()].filter(Boolean).join(' ')}${pick(['', ' ^id'])}`,
+        () => pick(['## S', '', 'text', '```', '- ```', '> ```', '%%', '---']),
+    ])();
+    for (let round = 0; round < 3000; round++) {
+        const text = Array.from({ length: 6 }, line).join(pick(['\n', '\r\n']));
+        const entry = parseShelf(text)[0]?.groups[0].entries[0];
+        if (!entry) continue;
+        const linked = linkEntryNote(text, entry.key, '[[ZZ]]');
+        expect(linked.split('\n').filter((row, index) => row !== text.split('\n')[index]), text).toHaveLength(1);
+        if (!entry.note) expect(linkEntryNote(linked, entry.key, null)).toBe(text);
+        if (!entry.done) expect(setEntryDone(setEntryDone(text, entry.key, true, '2026-12-28'), entry.key, false, '')).toBe(text);
+    }
+});
