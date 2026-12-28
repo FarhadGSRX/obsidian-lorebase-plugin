@@ -1,0 +1,240 @@
+import { FuzzySuggestModal, ItemView, Menu, Notice, setIcon, TFile, type App, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
+import { countEntries, type Entry, type ShelfSection } from './note';
+import type { WebShelf, WebShelfService } from './WebShelfService';
+import { WEB_SHELVES_ICON } from '../mediaPresentation';
+
+export const VIEW_TYPE_WEB_SHELVES = 'lorebase-web-shelves';
+
+const FILTERS = { all: 'All', todo: 'To do', done: 'Done' } as const;
+type Filter = keyof typeof FILTERS;
+
+const progressText = ({ total, done }: { total: number; done: number }): string =>
+    total ? `${done} of ${total} done` : 'No entries yet';
+
+function renderProgressBar(parent: HTMLElement, { total, done }: { total: number; done: number }): void {
+    parent.createEl('progress', { cls: 'lorebase-shelf-bar', attr: { max: String(total || 1), value: String(done), 'aria-label': progressText({ total, done }) } });
+}
+
+function iconButton(parent: HTMLElement, icon: string, label: string, cls: string, onClick: (event: MouseEvent) => void): HTMLButtonElement {
+    const button = parent.createEl('button', { cls, attr: { type: 'button', 'aria-label': label } });
+    setIcon(button, icon);
+    button.addEventListener('click', onClick);
+    return button;
+}
+
+class NotePicker extends FuzzySuggestModal<TFile> {
+    constructor(app: App, private readonly onPick: (file: TFile) => void) { super(app); this.setPlaceholder('Link one of your notes to this entry'); }
+    getItems(): TFile[] { return this.app.vault.getMarkdownFiles(); }
+    getItemText(file: TFile): string { return file.path; }
+    onChooseItem(file: TFile): void { this.onPick(file); }
+}
+
+export class WebShelvesView extends ItemView {
+    private shelves: WebShelf[] = [];
+    private shelfPath: string | null = null;
+    private query = '';
+    private filter: Filter = 'all';
+    private readonly openSections = new Set<string>();
+    private loads = 0;
+    private progressEl: HTMLElement | null = null;
+    private listEl: HTMLElement | null = null;
+
+    constructor(
+        leaf: WorkspaceLeaf,
+        private readonly service: WebShelfService,
+        private readonly resolveCover: (cover: string) => string | null,
+        private readonly renderLibrarySwitcher: (parent: HTMLElement, leaf: WorkspaceLeaf) => void,
+    ) { super(leaf); }
+
+    getViewType(): string { return VIEW_TYPE_WEB_SHELVES; }
+    getDisplayText(): string { return 'Web Shelves'; }
+    getIcon(): string { return WEB_SHELVES_ICON; }
+    getState(): Record<string, unknown> { return { ...super.getState(), shelf: this.shelfPath }; }
+    async setState(state: unknown, result: ViewStateResult): Promise<void> {
+        const shelf = (state as { shelf?: unknown } | null)?.shelf;
+        this.showShelf(typeof shelf === 'string' ? shelf : null);
+        await super.setState(state, result);
+    }
+
+    async onOpen(): Promise<void> {
+        const changed = (file: { path: string }): void => { if (this.service.contains(file.path)) void this.refresh(); };
+        this.registerEvent(this.app.metadataCache.on('changed', changed));
+        this.registerEvent(this.app.vault.on('delete', changed));
+        this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
+            if (this.shelfPath === oldPath) this.shelfPath = file.path;
+            changed(this.service.contains(oldPath) ? { path: oldPath } : file);
+        }));
+        await this.refresh();
+    }
+
+    /** Reads the notes again. An open shelf keeps its search, its open sections and its scroll position. */
+    async refresh(): Promise<void> {
+        const load = ++this.loads;
+        const shelves = await this.service.load();
+        if (load !== this.loads) return;
+        this.shelves = shelves;
+        const shelf = this.currentShelf();
+        if (shelf && this.listEl) this.updateShelf(shelf);
+        else this.render();
+    }
+
+    private currentShelf(): WebShelf | undefined {
+        return this.shelves.find(shelf => shelf.path === this.shelfPath);
+    }
+
+    private showShelf(path: string | null): void {
+        if (path === this.shelfPath) return;
+        this.shelfPath = path;
+        this.query = '';
+        this.filter = 'all';
+        this.openSections.clear();
+        this.render();
+        this.contentEl.scrollTop = 0;
+        void this.app.workspace.requestSaveLayout();
+    }
+
+    private render(): void {
+        this.progressEl = this.listEl = null;
+        this.contentEl.empty();
+        this.contentEl.addClass('lorebase-web-shelves');
+        const shelf = this.currentShelf();
+        if (shelf) this.renderShelf(shelf);
+        else this.renderCards();
+    }
+
+    private renderCards(): void {
+        const header = this.contentEl.createDiv({ cls: 'lorebase-shelf-header' });
+        this.renderLibrarySwitcher(header, this.leaf);
+        header.createEl('h2', { text: 'Web Shelves' });
+        if (!this.shelves.length) {
+            this.contentEl.createDiv({ cls: 'lorebase-shelf-empty', text: 'No shelves yet. Choose their folder in Settings → Lorebase → Media, and add a note there for each website, podcast or channel.' });
+            return;
+        }
+        let grid: HTMLElement | null = null;
+        let group = '';
+        for (const shelf of this.shelves) {
+            if (!grid || shelf.group !== group) {
+                group = shelf.group;
+                if (group) this.contentEl.createEl('h3', { cls: 'lorebase-shelf-heading', text: group });
+                grid = this.contentEl.createDiv({ cls: 'lorebase-shelf-grid' });
+            }
+            const card = grid.createEl('button', { cls: 'lorebase-shelf-card', attr: { type: 'button' } });
+            const cover = card.createDiv({ cls: 'lorebase-shelf-cover' });
+            const image = shelf.cover && this.resolveCover(shelf.cover);
+            if (image) cover.createEl('img', { attr: { src: image, alt: '', loading: 'lazy' } });
+            else setIcon(cover, WEB_SHELVES_ICON);
+            const count = countEntries(shelf.sections);
+            card.createDiv({ cls: 'lorebase-shelf-card-title', text: shelf.name });
+            card.createDiv({ cls: 'lorebase-shelf-card-count', text: progressText(count) });
+            renderProgressBar(card, count);
+            card.addEventListener('click', () => this.showShelf(shelf.path));
+        }
+    }
+
+    private renderShelf(shelf: WebShelf): void {
+        const header = this.contentEl.createDiv({ cls: 'lorebase-shelf-header' });
+        iconButton(header, 'arrow-left', 'All shelves', 'clickable-icon', () => this.showShelf(null));
+        header.createEl('h2', { text: shelf.name });
+        if (shelf.url) {
+            const link = header.createEl('a', { cls: 'clickable-icon', attr: { href: shelf.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open its page' } });
+            setIcon(link, 'external-link');
+        }
+        iconButton(header, 'file-text', 'Open the note', 'clickable-icon', () => { void this.app.workspace.openLinkText(shelf.path, '', 'tab'); });
+        this.progressEl = this.contentEl.createDiv({ cls: 'lorebase-shelf-progress' });
+
+        const controls = this.contentEl.createDiv({ cls: 'lorebase-shelf-controls' });
+        const search = controls.createEl('input', { cls: 'lorebase-shelf-search', attr: { type: 'search', placeholder: 'Search', 'aria-label': 'Search' } });
+        search.addEventListener('input', () => { this.query = search.value.trim().toLowerCase(); this.updateList(); });
+        const filters = controls.createDiv({ cls: 'lorebase-shelf-filters' });
+        for (const filter of Object.keys(FILTERS) as Filter[]) {
+            const button = filters.createEl('button', { cls: 'lorebase-shelf-filter', text: FILTERS[filter], attr: { type: 'button', 'aria-pressed': String(filter === this.filter) } });
+            button.addEventListener('click', () => {
+                this.filter = filter;
+                for (const other of Array.from(filters.children)) other.setAttribute('aria-pressed', String(other === button));
+                this.updateList();
+            });
+        }
+        this.listEl = this.contentEl.createDiv({ cls: 'lorebase-shelf-list' });
+        this.updateShelf(shelf);
+    }
+
+    private updateShelf(shelf: WebShelf): void {
+        const count = countEntries(shelf.sections);
+        this.progressEl?.empty();
+        this.progressEl?.createSpan({ cls: 'lorebase-shelf-progress-label', text: progressText(count) });
+        if (this.progressEl) renderProgressBar(this.progressEl, count);
+        this.updateList();
+    }
+
+    private updateList(): void {
+        const shelf = this.currentShelf();
+        if (!shelf || !this.listEl) return;
+        const scrollTop = this.contentEl.scrollTop;
+        this.listEl.empty();
+        for (const section of shelf.sections) this.renderSection(this.listEl, shelf, section);
+        if (!this.listEl.childElementCount) {
+            this.listEl.createDiv({ cls: 'lorebase-shelf-empty', text: shelf.sections.length ? 'No entries match.' : 'This note has no links yet. Add them as a list: - [ ] [Title](https://…)' });
+        }
+        this.contentEl.scrollTop = scrollTop;
+    }
+
+    private matches(entry: Entry): boolean {
+        return (this.filter === 'all' || entry.done === (this.filter === 'done')) && entry.title.toLowerCase().includes(this.query);
+    }
+
+    private renderSection(parent: HTMLElement, shelf: WebShelf, section: ShelfSection): void {
+        const groups = section.groups
+            .map(group => ({ ...group, entries: group.entries.filter(entry => this.matches(entry)) }))
+            .filter(group => group.entries.length);
+        if (!groups.length) return;
+        const open = Boolean(this.query) || this.openSections.has(section.title);
+        const { total, done } = countEntries([section]);
+        const el = parent.createEl('section', { cls: 'lorebase-shelf-section' });
+        const header = el.createEl('button', { cls: 'lorebase-shelf-section-header', attr: { type: 'button', 'aria-expanded': String(open) } });
+        setIcon(header.createSpan({ cls: 'lorebase-shelf-section-icon' }), open ? 'chevron-down' : 'chevron-right');
+        header.createSpan({ cls: 'lorebase-shelf-section-title', text: section.title || 'General' });
+        header.createSpan({ cls: 'lorebase-shelf-section-count', text: `${done}/${total}` });
+        header.addEventListener('click', () => {
+            if (!this.openSections.delete(section.title)) this.openSections.add(section.title);
+            this.updateList();
+        });
+        if (!open) return;
+        for (const group of groups) {
+            if (group.title) el.createDiv({ cls: 'lorebase-shelf-group-title', text: group.title });
+            for (const entry of group.entries) this.renderEntry(el, shelf, entry);
+        }
+    }
+
+    private renderEntry(parent: HTMLElement, shelf: WebShelf, entry: Entry): void {
+        const row = parent.createDiv({ cls: 'lorebase-shelf-entry' });
+        row.toggleClass('is-done', entry.done);
+        const check = iconButton(row, entry.done ? 'circle-check' : 'circle', `Done: ${entry.title}`, 'lorebase-shelf-check clickable-icon',
+            () => { void this.save(this.service.setDone(shelf.path, entry.key, !entry.done)); });
+        check.setAttribute('role', 'checkbox');
+        check.setAttribute('aria-checked', String(entry.done));
+        row.createEl('a', { cls: 'lorebase-shelf-entry-title', text: entry.title, attr: { href: entry.url, target: '_blank', rel: 'noopener' } });
+        if (entry.doneOn) row.createSpan({ cls: 'lorebase-shelf-done-on', text: entry.doneOn });
+        const { note } = entry;
+        if (note) iconButton(row, 'file-text', `Open ${note}`, 'lorebase-shelf-note clickable-icon', () => { void this.app.workspace.openLinkText(note, shelf.path, 'tab'); });
+        iconButton(row, 'more-horizontal', `More for ${entry.title}`, 'lorebase-shelf-more clickable-icon', event => this.showEntryMenu(event, shelf, entry));
+    }
+
+    private showEntryMenu(event: MouseEvent, shelf: WebShelf, entry: Entry): void {
+        const menu = new Menu();
+        menu.addItem(item => item.setTitle(entry.note ? 'Change linked note…' : 'Link a note…').setIcon('link').onClick(() => {
+            new NotePicker(this.app, file => { void this.save(this.service.linkNote(shelf.path, entry.key, file)); }).open();
+        }));
+        if (entry.note) menu.addItem(item => item.setTitle('Remove linked note').setIcon('unlink').onClick(() => { void this.save(this.service.linkNote(shelf.path, entry.key, null)); }));
+        menu.showAtMouseEvent(event);
+    }
+
+    private async save(change: Promise<void>): Promise<void> {
+        try {
+            await change;
+        } catch (error) {
+            console.error('Could not save the shelf', error);
+            new Notice('Could not save the change to the note.');
+        }
+        await this.refresh();
+    }
+}

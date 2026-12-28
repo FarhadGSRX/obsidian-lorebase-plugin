@@ -598,6 +598,7 @@ export class LibraryView extends ItemView {
             onMediaTypeChange: (mediaType) => {
                 void this.plugin.switchMediaType(mediaType);
             },
+            onOpenWebShelves: () => { void this.plugin.openWebShelves(this.leaf); },
         };
 
         const activeSettings = this.getActiveSettings();

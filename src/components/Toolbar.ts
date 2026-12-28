@@ -29,7 +29,7 @@ import { hasActiveTagFilters } from './toolbar/stateUtils';
 import { TagGroups, TagSummary, ToolbarCallbacks } from './toolbar/types';
 import { cloneLibraryViewState, createRuleId, libraryViewStatesEqual } from '../services/media/libraryViewState';
 import { createLorebaseDropdown } from './LorebaseDropdown';
-import { MEDIA_ICONS } from '../mediaPresentation';
+import { MEDIA_ICONS, WEB_SHELVES_ICON } from '../mediaPresentation';
 import { LibrarySearchInput } from './LibrarySearchInput';
 import { addSearchSuggestionRule, collectSearchSuggestions, findSearchSuggestions, SearchFilterSuggestion } from '../services/media/searchSuggestions';
 import type { MediaItem } from '../types';
@@ -336,6 +336,10 @@ export class Toolbar {
                 this.callbacks.onMediaTypeChange(mediaType);
             });
         }
+
+        const shelves = tray.createEl('button', { cls: 'lorebase-media-option', attr: { type: 'button', 'aria-label': 'Web Shelves' } });
+        setIcon(shelves.createSpan({ cls: 'lorebase-media-option-icon' }), WEB_SHELVES_ICON);
+        shelves.addEventListener('click', () => this.callbacks.onOpenWebShelves());
 
         const close = tray.createEl('button', {
             cls: 'lorebase-media-option lorebase-media-tray-close',

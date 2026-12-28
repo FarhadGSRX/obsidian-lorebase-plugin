@@ -34,6 +34,8 @@ import { getReleaseStartupAction } from './releases/versionState';
 import { getReleaseCopy } from './releases/copy';
 import type { ReleaseTarget } from './releases/catalog';
 import { mt } from './localization/music';
+import { openWebShelves, refreshWebShelves, registerWebShelves } from './webShelves';
+import { normalizeWebShelfSettings } from './webShelves/settings';
 /**
  * LOREBASE - Main Plugin Entry Point
  * Runtime version is read from manifest.json.
@@ -96,7 +98,7 @@ import type { MediaSourceSelection, TemplateKind } from './services/integrations
 import { buildSimpleTemplate, getDefaultTemplateFields, getEffectiveSimpleTemplateFields, migrateAlternativeTitleTemplate } from './services/integrations/templateUtils';
 import { mediaTypeToKind, synchronizeProviderMetadata } from './services/integrations/enrichment';
 import { normalizeRatingSettings } from './utils/rating';
-import { MEDIA_ICONS } from './mediaPresentation';
+import { MEDIA_ICONS, WEB_SHELVES_ICON } from './mediaPresentation';
 
 // =============================================================================
 // LOREBASE PLUGIN
@@ -254,6 +256,7 @@ export default class LorebasePlugin extends Plugin {
             VIEW_TYPE_LIBRARY,
             (leaf) => new LibraryView(leaf, this)
         );
+        registerWebShelves(this);
 
         // Add ribbon icon
         this.addRibbonIcon(LOREBASE_ICON_ID, t('ribbonLibrary'), (evt: MouseEvent) => {
@@ -475,6 +478,7 @@ export default class LorebasePlugin extends Plugin {
         const sanitized = this.isSettingsRecord(loaded) ? { ...loaded } : {};
         const editorMigrated = migrateUpdatedEditorSetting(sanitized);
         this.settings = Object.assign({}, structuredClone(DEFAULT_SETTINGS), sanitized);
+        this.settings.webShelves = normalizeWebShelfSettings(sanitized.webShelves);
         this.settings.updatedEditor = sanitized.updatedEditor === true;
         this.settings.onlineExtrasEnabled = readOnlineExtrasPreference(sanitized);
         delete (this.settings as unknown as Record<string, unknown>).offlineMode;
@@ -2059,6 +2063,10 @@ export default class LorebasePlugin extends Plugin {
         await this.openLibrary(mediaType);
     }
 
+    async openWebShelves(from?: WorkspaceLeaf): Promise<void> {
+        await openWebShelves(this.app, from);
+    }
+
     /**
      * Apply accent color to CSS variables
      */
@@ -2111,6 +2119,7 @@ export default class LorebasePlugin extends Plugin {
      * Refresh all library views
      */
     refreshViews(): void {
+        refreshWebShelves(this.app);
         this.app.workspace.getLeavesOfType(VIEW_TYPE_LIBRARY).forEach(leaf => {
             if (leaf.view instanceof LibraryView) {
                 void leaf.view.refresh();
@@ -2551,6 +2560,8 @@ export default class LorebasePlugin extends Plugin {
                     });
             });
         }
+
+        menu.addItem(item => item.setTitle('Web Shelves').setIcon(WEB_SHELVES_ICON).onClick(() => { void this.openWebShelves(); }));
 
         const element = evt.currentTarget;
         if (!(element instanceof HTMLElement)) return;

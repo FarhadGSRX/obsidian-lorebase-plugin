@@ -48,6 +48,8 @@ export class Modal {
     }
 }
 
+export class FuzzySuggestModal extends Modal {}
+
 export class Notice {
     constructor(_message: string, _timeout?: number) {
         return;

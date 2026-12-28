@@ -9,7 +9,7 @@ import { ICON_MEDIA } from './constants';
 import { renderLocalImageSettings } from './experiment';
 import { renderMediaSwitch } from './mediaSwitch';
 import type { MediaTypeKey, SettingsSectionContext } from './types';
-import { MEDIA_SETTINGS_ICONS } from '../../mediaPresentation';
+import { MEDIA_SETTINGS_ICONS, WEB_SHELVES_ICON } from '../../mediaPresentation';
 
 export type LibraryMediaKey = MediaTypeKey | 'music';
 export const MEDIA_SETTINGS_OPTIONS: Array<{
@@ -72,6 +72,7 @@ export function renderMediaSettings(context: SettingsSectionContext, container: 
         renderLibraryFolder(context, row, key, name, save);
     }
     updateCount();
+    renderWebShelvesRow(context, list, save);
     directory.createDiv({ cls: 'lorebase-media-folder-help', text: t('settingsMediaFolderHelp') });
 
     const extras = root.createDiv({ cls: 'lorebase-media-extras' });
@@ -93,8 +94,16 @@ export function renderMediaSettings(context: SettingsSectionContext, container: 
     renderLocalImageSettings(context, extras);
 }
 
+function renderWebShelvesRow(context: SettingsSectionContext, list: HTMLElement, save: () => Promise<void>): void {
+    const row = list.createDiv({ cls: 'lorebase-media-library-row is-web-shelves' });
+    const identity = row.createDiv({ cls: 'lorebase-media-library-top' }).createDiv({ cls: 'lorebase-media-library-identity' });
+    setIcon(identity.createSpan({ cls: 'lorebase-media-library-icon', attr: { 'aria-hidden': 'true' } }), WEB_SHELVES_ICON);
+    identity.createSpan({ cls: 'lorebase-media-library-name', text: 'Web Shelves' });
+    renderLibraryFolder(context, row, 'webShelves', 'Web Shelves', save);
+}
+
 function renderLibraryFolder(
-    context: SettingsSectionContext, row: HTMLElement, key: LibraryMediaKey, name: string, save: () => Promise<void>
+    context: SettingsSectionContext, row: HTMLElement, key: LibraryMediaKey | 'webShelves', name: string, save: () => Promise<void>
 ): void {
     const settings = context.plugin.settings[key];
     const folder = row.createDiv({ cls: 'lorebase-media-library-folder' });

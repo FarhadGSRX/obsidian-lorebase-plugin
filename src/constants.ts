@@ -9,6 +9,7 @@ import { defaultTraktSettings } from './services/trakt/types';
 import { defaultPlayStationSettings } from './services/playstation/types';
 import { buildSimpleTemplate, getDefaultTemplateFields } from './services/integrations/templateUtils';
 import { createDefaultCardGrid } from './services/media/cardGrid';
+import { DEFAULT_WEB_SHELF_SETTINGS } from './webShelves/settings';
 
 // =============================================================================
 // DEFAULT SETTINGS
@@ -135,6 +136,7 @@ function createDefaultBadges(): LorebaseSettings['badges'] {
 
 /** Default plugin settings */
 export const DEFAULT_SETTINGS: LorebaseSettings = {
+    webShelves: { ...DEFAULT_WEB_SHELF_SETTINGS },
     language: 'en',
     onlineExtrasEnabled: true,
     settingsLayoutMode: 'tabs',

@@ -2,6 +2,8 @@ import type { MediaType } from './types';
 
 export type MediaSettingsKey = 'games' | 'anime' | 'movies' | 'series' | 'books' | 'manga';
 
+export const WEB_SHELVES_ICON = 'library-big';
+
 export const MEDIA_ICONS: Record<MediaType, string> = {
     music: 'music',
     game: 'gamepad-2',

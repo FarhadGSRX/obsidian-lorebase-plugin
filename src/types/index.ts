@@ -794,6 +794,7 @@ export interface CommunityLinkCache { updatedAt: number; links: CommunityLink[] 
 
 /** Plugin settings structure */
 export interface LorebaseSettings {
+    webShelves: import('../webShelves/settings').WebShelfSettings;
     /** Receipts only; source lists stay in their original Markdown notes. */
     inbox?: import('../services/InboxService').InboxState;
     /** Values live in Secret Storage when supported; runtime credentials remain hydrated. */
@@ -1163,6 +1164,7 @@ export interface LorebasePluginInterface {
     getMediaType(): MediaType;
     getEnabledMediaTypes(): MediaType[];
     switchMediaType(mediaType: MediaType): Promise<void>;
+    openWebShelves(from?: import('obsidian').WorkspaceLeaf): Promise<void>;
 }
 
 // =============================================================================
