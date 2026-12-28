@@ -2553,10 +2553,9 @@ export default class LorebasePlugin extends Plugin {
                 item.setIcon(option.icon)
                     .onClick(() => {
                         const changed = this.mediaType !== option.type;
-                        if (!changed) return;
                         this.mediaType = option.type;
                         void this.activateView();
-                        this.refreshViews();
+                        if (changed) this.refreshViews();
                     });
             });
         }

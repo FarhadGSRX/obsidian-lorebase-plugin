@@ -13,14 +13,17 @@ export interface Entry {
 export interface EntryGroup { title: string; entries: Entry[] }
 export interface ShelfSection { title: string; groups: EntryGroup[] }
 
-const BULLET = /^(\s*(?:[-*+]|\d+[.)])\s+)(?:\[(.)\]\s+)?(.*)$/;
-const MARKDOWN_LINK = /(?<!!)\[((?:\\.|\[[^\]]*\]|[^[\]\\])*)\]\(<?(https?:\/\/(?:\\.|\([^()\s]*\)|[^()\s\\>])+)>?(?:\s+"[^"]*")?\)/i;
+const BULLET = /^((?:\s*>)*\s*(?:[-*+]|\d+[.)])\s+)(?:\[(.)\]\s+)?(.*)$/;
+const MARKDOWN_LINK = /(?<!!)\[((?:\\.|\[[^\]]*\]|[^[\]\\])*)\]\(<?(https?:\/\/(?:\\.|\((?:[^()\s]|\([^()\s]*\))*\)|[^()\s\\>])+)>?(?:\s+(?:"[^"]*"|'[^']*'))?\)/i;
 const BARE_LINK = /<?(https?:\/\/[^\s<>]*[^\s<>.,;:!?)])>?/i;
-const NOTE_LINK = /\s*(?<!!)\[\[([^\]|#]+)[^\]]*\]\]/;
+/** The linked note comes straight after the entry's own link. A wikilink anywhere else is the user's own text. */
+const NOTE_LINK = /^\s*\[\[([^\]|#]+)[^\]]*\]\]/;
 const DONE_STAMP = /\s*✅\s*(\d{4}-\d{2}-\d{2})/u;
 const BLOCK_ID = /\s+\^[\w-]+\s*$/;
+const FENCE_OPEN = /^(?:\s|>|[-*+]\s|\d+[.)]\s)*(`{3,}(?!.*`)|~{3,})/;
+const FENCE_CLOSE = /^[\s>]*(`{3,}|~{3,})\s*$/;
 
-interface EntryLine { prefix: string; box: string; done: boolean; body: string; link: { title: string; url: string; start: number; end: number } }
+interface EntryLine { prefix: string; box: string; done: boolean; body: string; link: { title: string; url: string; end: number } }
 
 /** Two links into one page are one entry, so the fragment is dropped unless it holds the route. */
 export function entryKey(url: string): string {
@@ -38,12 +41,13 @@ function readLink(body: string): EntryLine['link'] | null {
     const markdown = MARKDOWN_LINK.exec(body);
     if (markdown) {
         const url = unescape(markdown[2]);
-        return { title: unescape(markdown[1]).trim() || url, url, start: markdown.index, end: markdown.index + markdown[0].length };
+        return { title: unescape(markdown[1]).trim() || url, url, end: markdown.index + markdown[0].length };
     }
     const bare = BARE_LINK.exec(body);
     if (!bare) return null;
-    const around = body.replace(bare[0], ' ').replace(DONE_STAMP, '').replace(NOTE_LINK, '').replace(BLOCK_ID, '');
-    return { title: around.replace(/^[\s.,:–—-]+|[\s.,:–—-]+$/g, '') || bare[1], url: bare[1], start: bare.index, end: bare.index + bare[0].length };
+    const after = body.slice(bare.index + bare[0].length).replace(NOTE_LINK, '');
+    const around = `${body.slice(0, bare.index)} ${after}`.replace(DONE_STAMP, '').replace(BLOCK_ID, '');
+    return { title: around.replace(/^[\s.,:–—-]+|[\s.,:–—-]+$/g, '') || bare[1], url: bare[1], end: bare.index + bare[0].length };
 }
 
 function readEntryLine(line: string): EntryLine | null {
@@ -52,10 +56,11 @@ function readEntryLine(line: string): EntryLine | null {
     return link ? { prefix: bullet[1], box: bullet[2] ? `[${bullet[2]}] ` : '', done: bullet[2]?.toLowerCase() === 'x', body: bullet[3], link } : null;
 }
 
-/** Calls back for each line outside the frontmatter and code blocks. A returned string replaces the line. */
+/** Calls back for each line outside the frontmatter, code blocks and comments. A returned string replaces the line. */
 function mapLines(content: string, visit: (line: string) => string | void): string {
     const lines = content.split('\n');
     let fence = '';
+    let commentEnd = '';
     let frontmatter = lines[0].trimEnd() === '---';
     return lines.map((raw, index) => {
         const ending = raw.endsWith('\r') ? '\r' : '';
@@ -64,15 +69,18 @@ function mapLines(content: string, visit: (line: string) => string | void): stri
             if (index && line.trimEnd() === '---') frontmatter = false;
             return raw;
         }
-        const mark = /^\s*(`{3,}|~{3,})/.exec(line)?.[1];
         if (fence) {
-            if (mark?.startsWith(fence)) fence = '';
+            if (FENCE_CLOSE.exec(line)?.[1].startsWith(fence)) fence = '';
             return raw;
         }
-        if (mark) {
-            fence = mark;
+        if (commentEnd) {
+            if (line.includes(commentEnd)) commentEnd = '';
             return raw;
         }
+        fence = FENCE_OPEN.exec(line)?.[1] ?? '';
+        if (fence) return raw;
+        const open = /%%|<!--/.exec(line.replace(/%%.*?%%|<!--.*?-->/g, ''));
+        if (open) commentEnd = open[0] === '%%' ? '%%' : '-->';
         const next = visit(line);
         return typeof next === 'string' ? next + ending : raw;
     }).join('\n');
@@ -99,11 +107,11 @@ export function parseShelf(content: string): ShelfSection[] {
         let list = target.groups[target.groups.length - 1];
         if (list?.title !== group) target.groups.push(list = { title: group, entries: [] });
         const { body, link } = found;
-        const rest = body.slice(0, link.start) + body.slice(link.end);
+        const after = body.slice(link.end);
         list.entries.push({
             key: entryKey(link.url), title: link.title, url: link.url, done: found.done,
-            doneOn: found.done ? DONE_STAMP.exec(rest)?.[1] ?? null : null,
-            note: NOTE_LINK.exec(rest)?.[1].trim() ?? null,
+            doneOn: found.done ? DONE_STAMP.exec(after)?.[1] ?? null : null,
+            note: NOTE_LINK.exec(after)?.[1].trim() ?? null,
         });
     });
 
@@ -138,30 +146,26 @@ function append(body: string, text: string): string {
     return body.slice(0, body.length - id.length).trimEnd() + ` ${text}` + id;
 }
 
-/** Applies an edit to the words around the link, so the link itself never changes. */
-function editAround({ body, link }: EntryLine, edit: (text: string) => string): string {
-    return edit(body.slice(0, link.start)) + body.slice(link.start, link.end) + edit(body.slice(link.end));
-}
-
 export function setEntryDone(content: string, key: string, done: boolean, today: string): string {
     return editEntry(content, key, line => {
         if (line.done === done) return null;
-        const body = editAround(line, text => text.replace(DONE_STAMP, ''));
+        const { body: text, link } = line;
+        const body = text.slice(0, link.end) + text.slice(link.end).replace(DONE_STAMP, '');
         return `${line.prefix}[${done ? 'x' : ' '}] ${done ? append(body, `✅ ${today}`) : body}`;
     });
 }
 
-/** `noteLink` is a complete wikilink, or null to remove the one that is there. */
+/**
+ * `noteLink` is a complete wikilink, or null to remove the one that is there.
+ * Changes one row only: the one whose note the entry shows, or else its first.
+ */
 export function linkEntryNote(content: string, key: string, noteLink: string | null): string {
-    let written = false;
-    return editEntry(content, key, line => {
-        let body = editAround(line, text => text.replace(NOTE_LINK, ''));
-        if (noteLink && !written) {
-            const stamp = DONE_STAMP.exec(body)?.[0].trim();
-            if (stamp) body = append(append(body.replace(DONE_STAMP, ''), noteLink), stamp);
-            else body = append(body, noteLink);
-            written = true;
-        }
-        return line.prefix + line.box + body;
+    const hasNote = entriesIn(parseShelf(content)).some(entry => entry.key === key && entry.note);
+    let changed = false;
+    return editEntry(content, key, ({ prefix, box, body, link }) => {
+        const after = body.slice(link.end);
+        if (changed || (hasNote && !NOTE_LINK.test(after))) return null;
+        changed = true;
+        return prefix + box + body.slice(0, link.end) + (noteLink ? ` ${noteLink}` : '') + after.replace(NOTE_LINK, '');
     });
 }

@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const notices = vi.hoisted(() => [] as string[]);
+const { notices, menus, pickers } = vi.hoisted(() => ({
+    notices: [] as string[],
+    menus: [] as Array<Array<{ title: string; click: () => void }>>,
+    pickers: [] as Array<{ onChooseItem(file: unknown): void }>,
+}));
 vi.mock('obsidian', async importOriginal => ({
     ...await importOriginal<object>(),
     ItemView: class {
@@ -11,8 +15,16 @@ vi.mock('obsidian', async importOriginal => ({
         setState(): Promise<void> { return Promise.resolve(); }
         getState(): object { return {}; }
     },
-    FuzzySuggestModal: class {},
-    Menu: class {},
+    FuzzySuggestModal: class { setPlaceholder(): void {} open(): void { pickers.push(this as never); } },
+    Menu: class {
+        private entries: Array<{ title: string; click: () => void }> = [];
+        addItem(build: (item: object) => void): void {
+            const entry = { title: '', click: () => undefined as void };
+            const item = { setTitle: (title: string) => { entry.title = title; return item; }, setIcon: () => item, onClick: (click: () => void) => { entry.click = click; return item; } };
+            build(item); this.entries.push(entry);
+        }
+        showAtMouseEvent(): void { menus.push(this.entries); }
+    },
     Notice: class { constructor(text: string) { notices.push(text); } },
     normalizePath: (path: string) => path.replace(/\/+$/, ''),
 }));
@@ -25,24 +37,27 @@ const IBCC = '## Cardiology\n- [ ] [Storm](https://s.org/storm)\n- [x] [Torsade]
 
 function fixture(files: Record<string, string>, folder = 'Web') {
     const store = new Map(Object.entries(files));
+    const handlers: Record<string, (...args: unknown[]) => void> = {};
+    const on = (name: string, handler: (...args: unknown[]) => void) => { handlers[name] = handler; return {}; };
+    const frontmatter: Record<string, string> = { url: 'https://s.org' };
     const file = (path: string) => new TFile(path, path.split('/').pop()!.replace(/\.md$/, ''));
     const vault = {
         getMarkdownFiles: () => [...store.keys()].map(file),
         getAbstractFileByPath: (path: string) => store.has(path) ? file(path) : null,
         cachedRead: async (f: TFile) => store.get(f.path)!,
         process: vi.fn(async (f: TFile, edit: (text: string) => string) => { store.set(f.path, edit(store.get(f.path)!)); }),
-        on: () => ({}),
+        on,
     };
-    const app = { vault, metadataCache: { getFileCache: () => ({ frontmatter: { url: 'https://s.org' } }), on: () => ({}) }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
+    const app = { vault, metadataCache: { getFileCache: () => ({ frontmatter }), fileToLinktext: (f: TFile) => f.basename, on }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
     const service = new WebShelfService(app as never, () => folder);
     const view = new WebShelvesView({ app } as never, service, () => null, () => undefined);
-    return { view, store, vault, app, root: view.contentEl };
+    return { view, store, vault, app, file, handlers, frontmatter, root: view.contentEl };
 }
 const text = (root: ParentNode, selector: string) => [...root.querySelectorAll(selector)].map(node => node.textContent);
 const click = (root: ParentNode, selector: string, index = 0) => root.querySelectorAll<HTMLElement>(selector)[index].click();
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-beforeEach(() => { installStatisticsDom(); notices.length = 0; });
+beforeEach(() => { installStatisticsDom(); notices.length = menus.length = pickers.length = 0; });
 afterEach(() => document.body.replaceChildren());
 
 describe('web shelves screen', () => {
@@ -104,10 +119,58 @@ describe('web shelves screen', () => {
         expect(root.querySelector('.lorebase-shelf-check')?.getAttribute('aria-checked')).toBe('false');
     });
     it('goes back to the cards when the open note is removed', async () => {
-        const { view, root, store } = fixture({ 'Web/IBCC.md': IBCC, 'Web/Other.md': '' });
+        const { view, root, store, handlers, file } = fixture({ 'Web/IBCC.md': IBCC, 'Web/Other.md': '' });
         await view.onOpen(); click(root, '.lorebase-shelf-card');
-        store.delete('Web/IBCC.md'); await view.refresh();
+        store.delete('Web/IBCC.md'); handlers.delete(file('Web/IBCC.md')); await settle();
         expect(text(root, '.lorebase-shelf-card-title')).toEqual(['Other']);
+    });
+    it('shows a change made in the note, and a new address, without losing the search', async () => {
+        const { view, root, store, handlers, file, frontmatter } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        const search = root.querySelector<HTMLInputElement>('.lorebase-shelf-search')!;
+        search.value = 'stroke'; search.dispatchEvent(new Event('input'));
+        store.set('Web/IBCC.md', IBCC.replace('[ ] [Stroke]', '[x] [Stroke]')); frontmatter.url = 'https://new.org';
+        handlers.changed(file('Web/IBCC.md')); await settle();
+        expect(root.querySelector('.lorebase-shelf-check')?.getAttribute('aria-checked')).toBe('true');
+        expect(root.querySelector('.lorebase-shelf-header a')?.getAttribute('href')).toBe('https://new.org');
+        expect(root.querySelector('.lorebase-shelf-search')).toBe(search);
+    });
+    it('follows an open note when it is renamed', async () => {
+        const { view, root, store, handlers, file, app } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        store.delete('Web/IBCC.md'); store.set('Web/New.md', IBCC);
+        handlers.rename(file('Web/New.md'), 'Web/IBCC.md'); await settle();
+        expect(root.querySelector('h2')?.textContent).toBe('New');
+        root.querySelector<HTMLElement>('[aria-label="Open the note"]')!.click();
+        expect(app.workspace.openLinkText).toHaveBeenCalledWith('Web/New.md', '', 'tab');
+        expect(view.getState()).toMatchObject({ shelf: 'Web/New.md' });
+    });
+    it('restores the open shelf, whether the state comes before or after the notes', async () => {
+        const early = fixture({ 'Web/IBCC.md': IBCC });
+        await early.view.setState({ shelf: 'Web/IBCC.md' }, {} as never); await early.view.onOpen();
+        const late = fixture({ 'Web/IBCC.md': IBCC });
+        await late.view.onOpen(); await late.view.setState({ shelf: 'Web/IBCC.md' }, {} as never);
+        for (const { root } of [early, late]) expect(root.querySelectorAll('.lorebase-shelf-section')).toHaveLength(2);
+    });
+    it('links a note from the row menu, opens it, and removes it', async () => {
+        const { view, root, store, app, file } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        click(root, '.lorebase-shelf-more');
+        expect(menus[0].map(item => item.title)).toEqual(['Link a note…']);
+        menus[0][0].click(); pickers[0].onChooseItem(file('Notes/VT.md')); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(IBCC.replace('/storm)', '/storm) [[VT]]'));
+        click(root, '.lorebase-shelf-note');
+        expect(app.workspace.openLinkText).toHaveBeenCalledWith('VT', 'Web/IBCC.md', 'tab');
+        click(root, '.lorebase-shelf-more');
+        menus[1].find(item => item.title === 'Remove linked note')!.click(); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(IBCC);
+    });
+    it('keeps the keyboard on the row that was ticked', async () => {
+        const { view, root } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        const check = root.querySelectorAll<HTMLElement>('.lorebase-shelf-check')[1];
+        check.focus(); check.click(); await settle();
+        expect(document.activeElement).toBe(root.querySelectorAll('.lorebase-shelf-check')[1]);
     });
     it.each([['', {}], ['Web', {}]])('explains what to do with folder "%s" and no notes', async (folder, files) => {
         const { view, root } = fixture({ 'Notes/A.md': IBCC, ...files }, folder);

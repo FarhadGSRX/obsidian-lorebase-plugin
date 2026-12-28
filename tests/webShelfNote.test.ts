@@ -92,11 +92,53 @@ describe('linkEntryNote', () => {
         expect(replaced).toBe('- [x] [N](https://a.org/n) [[VT|Storm]] ✅ 2026-01-01');
         expect(linkEntryNote(replaced, key, null)).toBe('- [x] [N](https://a.org/n) ✅ 2026-01-01');
     });
-    it('writes the note once when the entry is listed twice, and removes it from both', () => {
+    it('writes the note once when the entry is listed twice, and both rows show it', () => {
         const text = '- [ ] [A](https://a.org/n)\n- [ ] [B](https://a.org/n)';
         const added = linkEntryNote(text, key, '[[AF]]');
         expect(added).toBe('- [ ] [A](https://a.org/n) [[AF]]\n- [ ] [B](https://a.org/n)');
         expect(find(added, 'B').note).toBe('AF');
         expect(linkEntryNote(added, key, null)).toBe(text);
+    });
+    it('leaves every other wikilink alone, on the line and on other rows for the page', () => {
+        const text = '- [ ] [[Sepsis]]: [A](https://a.org/n) with [[Fluids]] detail\n- [ ] [B](https://a.org/n#x) [[Mine]] and [[Other]]\n- [ ] [C](https://a.org/n) [[Third]]';
+        expect(find(text, 'A').note).toBe('Mine');
+        expect(linkEntryNote(text, key, null)).toBe(text.replace(' [[Mine]]', ''));
+        expect(linkEntryNote(text, key, '[[New]]')).toBe(text.replace('[[Mine]]', '[[New]]'));
+    });
+    it('can add a note to a line that mentions another note', () => {
+        const text = '- [ ] [[Sepsis]]: [A](https://a.org/n) with [[Fluids]] ^id';
+        expect(find(text, 'A').note).toBeNull();
+        expect(linkEntryNote(text, key, '[[AF]]')).toBe('- [ ] [[Sepsis]]: [A](https://a.org/n) [[AF]] with [[Fluids]] ^id');
+    });
+});
+
+describe('unusual Markdown', () => {
+    it('is not thrown off by an inline code span in triple backticks', () => {
+        expect(titles('```code``` is inline\n- [A](https://a.org/1)')).toEqual(['A']);
+    });
+    it('skips a code block opened on a bullet', () => {
+        expect(titles('- ```\n  - [No](https://a.org/1)\n  ```\n- [Yes](https://a.org/2)')).toEqual(['Yes']);
+    });
+    it('closes a code block only on a bare fence of at least the same length', () => {
+        expect(titles('````\n```\n- [No](https://a.org/1)\n````js\n- [No](https://a.org/2)\n````\n- [Yes](https://a.org/3)')).toEqual(['Yes']);
+    });
+    it('skips comments that span lines, and keeps lines with a comment inside them', () => {
+        const text = '%%\n- [No](https://a.org/1)\n%%\n<!-- x\n- [No](https://a.org/2)\n-->\n- [Yes](https://a.org/3) <!-- id --> %%x%%\n- [Also](https://a.org/4)';
+        expect(titles(text)).toEqual(['Yes', 'Also']);
+    });
+    it('reads and ticks links in a callout', () => {
+        const text = '> [!note] Reading\n> - [ ] [A](https://a.org/n)';
+        expect(titles(text)).toEqual(['A']);
+        expect(setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27')).toBe(`${text.replace('[ ]', '[x]')} ✅ 2026-12-27`);
+    });
+    it('reads link titles in single quotes and brackets nested twice', () => {
+        const found = parseShelf("- [T](https://a.org/q 'tip')\n- [U](https://a.org/(b(c)d))")[0].groups[0].entries;
+        expect(found.map(entry => [entry.title, entry.url])).toEqual([['T', 'https://a.org/q'], ['U', 'https://a.org/(b(c)d)']]);
+    });
+    it('leaves a date the user wrote before the link', () => {
+        const text = '- [ ] ✅ 2020-01-01 [A](https://a.org/n)';
+        const on = setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27');
+        expect(on).toBe('- [x] ✅ 2020-01-01 [A](https://a.org/n) ✅ 2026-12-27');
+        expect(setEntryDone(on, entryKey('https://a.org/n'), false, '')).toBe(text);
     });
 });

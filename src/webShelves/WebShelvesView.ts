@@ -36,6 +36,7 @@ export class WebShelvesView extends ItemView {
     private filter: Filter = 'all';
     private readonly openSections = new Set<string>();
     private loads = 0;
+    private headerEl: HTMLElement | null = null;
     private progressEl: HTMLElement | null = null;
     private listEl: HTMLElement | null = null;
 
@@ -94,7 +95,7 @@ export class WebShelvesView extends ItemView {
     }
 
     private render(): void {
-        this.progressEl = this.listEl = null;
+        this.headerEl = this.progressEl = this.listEl = null;
         this.contentEl.empty();
         this.contentEl.addClass('lorebase-web-shelves');
         const shelf = this.currentShelf();
@@ -132,14 +133,7 @@ export class WebShelvesView extends ItemView {
     }
 
     private renderShelf(shelf: WebShelf): void {
-        const header = this.contentEl.createDiv({ cls: 'lorebase-shelf-header' });
-        iconButton(header, 'arrow-left', 'All shelves', 'clickable-icon', () => this.showShelf(null));
-        header.createEl('h2', { text: shelf.name });
-        if (shelf.url) {
-            const link = header.createEl('a', { cls: 'clickable-icon', attr: { href: shelf.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open its page' } });
-            setIcon(link, 'external-link');
-        }
-        iconButton(header, 'file-text', 'Open the note', 'clickable-icon', () => { void this.app.workspace.openLinkText(shelf.path, '', 'tab'); });
+        this.headerEl = this.contentEl.createDiv({ cls: 'lorebase-shelf-header' });
         this.progressEl = this.contentEl.createDiv({ cls: 'lorebase-shelf-progress' });
 
         const controls = this.contentEl.createDiv({ cls: 'lorebase-shelf-controls' });
@@ -158,7 +152,19 @@ export class WebShelvesView extends ItemView {
         this.updateShelf(shelf);
     }
 
+    private updateHeader(header: HTMLElement, shelf: WebShelf): void {
+        header.empty();
+        iconButton(header, 'arrow-left', 'All shelves', 'clickable-icon', () => this.showShelf(null));
+        header.createEl('h2', { text: shelf.name });
+        if (shelf.url) {
+            const link = header.createEl('a', { cls: 'clickable-icon', attr: { href: shelf.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open its page' } });
+            setIcon(link, 'external-link');
+        }
+        iconButton(header, 'file-text', 'Open the note', 'clickable-icon', () => { void this.app.workspace.openLinkText(shelf.path, '', 'tab'); });
+    }
+
     private updateShelf(shelf: WebShelf): void {
+        if (this.headerEl) this.updateHeader(this.headerEl, shelf);
         const count = countEntries(shelf.sections);
         this.progressEl?.empty();
         this.progressEl?.createSpan({ cls: 'lorebase-shelf-progress-label', text: progressText(count) });
@@ -170,11 +176,13 @@ export class WebShelvesView extends ItemView {
         const shelf = this.currentShelf();
         if (!shelf || !this.listEl) return;
         const scrollTop = this.contentEl.scrollTop;
+        const focused = this.listEl.querySelector<HTMLElement>(':focus')?.dataset.focus;
         this.listEl.empty();
         for (const section of shelf.sections) this.renderSection(this.listEl, shelf, section);
         if (!this.listEl.childElementCount) {
             this.listEl.createDiv({ cls: 'lorebase-shelf-empty', text: shelf.sections.length ? 'No entries match.' : 'This note has no links yet. Add them as a list: - [ ] [Title](https://…)' });
         }
+        if (focused) Array.from(this.listEl.querySelectorAll<HTMLElement>('[data-focus]')).find(el => el.dataset.focus === focused)?.focus({ preventScroll: true });
         this.contentEl.scrollTop = scrollTop;
     }
 
@@ -191,6 +199,7 @@ export class WebShelvesView extends ItemView {
         const { total, done } = countEntries([section]);
         const el = parent.createEl('section', { cls: 'lorebase-shelf-section' });
         const header = el.createEl('button', { cls: 'lorebase-shelf-section-header', attr: { type: 'button', 'aria-expanded': String(open) } });
+        header.dataset.focus = `## ${section.title}`;
         setIcon(header.createSpan({ cls: 'lorebase-shelf-section-icon' }), open ? 'chevron-down' : 'chevron-right');
         header.createSpan({ cls: 'lorebase-shelf-section-title', text: section.title || 'General' });
         header.createSpan({ cls: 'lorebase-shelf-section-count', text: `${done}/${total}` });
@@ -201,15 +210,16 @@ export class WebShelvesView extends ItemView {
         if (!open) return;
         for (const group of groups) {
             if (group.title) el.createDiv({ cls: 'lorebase-shelf-group-title', text: group.title });
-            for (const entry of group.entries) this.renderEntry(el, shelf, entry);
+            for (const entry of group.entries) this.renderEntry(el, shelf, entry, [section.title, group.title, entry.title].join('\n'));
         }
     }
 
-    private renderEntry(parent: HTMLElement, shelf: WebShelf, entry: Entry): void {
+    private renderEntry(parent: HTMLElement, shelf: WebShelf, entry: Entry, place: string): void {
         const row = parent.createDiv({ cls: 'lorebase-shelf-entry' });
         row.toggleClass('is-done', entry.done);
         const check = iconButton(row, entry.done ? 'circle-check' : 'circle', `Done: ${entry.title}`, 'lorebase-shelf-check clickable-icon',
             () => { void this.save(this.service.setDone(shelf.path, entry.key, !entry.done)); });
+        check.dataset.focus = place;
         check.setAttribute('role', 'checkbox');
         check.setAttribute('aria-checked', String(entry.done));
         row.createEl('a', { cls: 'lorebase-shelf-entry-title', text: entry.title, attr: { href: entry.url, target: '_blank', rel: 'noopener' } });
