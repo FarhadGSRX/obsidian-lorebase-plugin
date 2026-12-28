@@ -7,6 +7,16 @@ Last Updated: 2026-12-27
 
 > Append-only, reverse-chron. Each entry: date · decision · rationale · alternatives rejected.
 
+## 2026-12-27 · Web Shelves is its own screen, and the note is the record
+
+**Decision.** Websites, podcasts and video channels share one new screen, Web Shelves. Each is a Markdown note of links under headings, and ticking an entry edits that note. The code lives in `src/webShelves/`. Cards are grouped by subfolder.
+
+**Rationale.** fg asked for websites first, then said the same idea should cover podcasts and YouTube channels. All three are lists of links to tick off, and that is already the form of his shelves. The note works without the plugin. Upstream's files change by about 35 lines, so releases stay easy to merge. The full comparison is in [[Code/Lorebase/_ws/notes/2026-12-27 Web Shelves|the design note]].
+
+**Alternatives rejected.** An eighth media type: more than 40 upstream files, merged again with every release. The TV library for YouTube: its episodes can't hold a link. One library for each kind: three copies of the same screen.
+
+**Consequences.** A shelf can't be rated, put in a custom group or counted in Statistics.
+
 ## 2026-12-27 · Our build keeps the plugin's id and version
 
 **Decision.** Our build goes into the vault's existing `lorebase` plugin folder, with upstream's id and version number. When Obsidian offers a Lorebase update, that's the signal to merge the release here, not to click Update.

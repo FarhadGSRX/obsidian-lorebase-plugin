@@ -24,6 +24,7 @@ How upstream's 4.0.1 is put together: a first read, not a full audit. Each libra
 | `src/services/*SyncService.ts` | Account sync: Steam, AniList, Trakt, PlayStation |
 | `src/services/media/` | Logic without UI: filtering, saved views, progress, statistics |
 | `src/services/CredentialStore.ts` | Keeps logins in Obsidian's Secret Storage (1.11.4 or later) and only references to them in `data.json` |
+| `src/webShelves/` | **Ours, not upstream's.** The Web Shelves screen: `note.ts` reads and edits a shelf note, `WebShelfService.ts` loads the folder, `WebShelvesView.ts` draws it, `index.ts` connects it to the plugin. Design: [[Code/Lorebase/_ws/notes/2026-12-27 Web Shelves\|Web Shelves]] |
 | `src/settings/` | The settings tab, one file per section, and `settingsNormalization.ts` for cleaning up saved values |
 | `src/localization/` | English, Russian, Ukrainian and Chinese text |
 | `src/releases/` | The What's New window. Its `README.md` lists upstream's release steps |
@@ -40,6 +41,6 @@ How upstream's 4.0.1 is put together: a first read, not a full audit. Each libra
 ## Good to know before changing it
 
 - **A new setting** touches the type, `DEFAULT_SETTINGS`, `loadSettings` in `main.ts` (much of it is checked by hand there) and a settings section.
-- **New text** needs all four languages: the main table is typed so that a missing one fails the typecheck.
+- **New text** in upstream's screens needs all four languages (Web Shelves is English only): the main table is typed so that a missing one fails the typecheck.
 - **Property names belong to the user.** Templates can rename them, so don't read or write a fixed name without the alias step.
 - **`main.ts`, `LibraryView.ts` and `IntegrationService.ts` are over 2,300 lines each.** Put new code in new files and keep the edits there small, so releases merge easily.
