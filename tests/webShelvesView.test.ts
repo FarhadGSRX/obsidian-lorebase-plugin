@@ -169,7 +169,7 @@ describe('web shelves screen', () => {
     const noteButtons = (root: ParentNode) => [...root.querySelectorAll('.lorebase-shelf-note')].map(el => el.getAttribute('aria-label'));
     it('shows a note from anywhere in the vault that names the page, without writing to the shelf', async () => {
         const { view, root, store, notes, app, vault } = fixture({ 'Web/IBCC.md': IBCC, 'Lit/Storm.md': '', 'Clips/T.md': '', 'Other.md': '' });
-        Object.assign(notes, { 'Lit/Storm.md': { URL: 'http://www.s.org/storm/' }, 'Clips/T.md': { source: 'https://s.org/torsade#top' }, 'Other.md': { url: 'https://s.org/else', source: ['x'] } });
+        Object.assign(notes, { 'Lit/Storm.md': { URL: 'http://www.s.org/storm/' }, 'Clips/T.md': { url: 'https://s.org', source: ['x', 'https://s.org/torsade#top'] }, 'Other.md': { url: 'https://s.org/else', source: 'x', related: 'https://s.org/storm' } });
         await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
         expect(noteButtons(root)).toEqual(['Open Lit/Storm.md', 'Open Clips/T.md']);
         click(root, '.lorebase-shelf-note');
@@ -193,6 +193,26 @@ describe('web shelves screen', () => {
         expect(reads).not.toHaveBeenCalled();
         notes['In.md'] = { source: 'https://s.org/storm' }; handlers.changed(file('In.md')); await settle();
         expect(noteButtons(root)).toEqual(['Open In.md']);
+    });
+    it('follows a found note when it is moved, and drops it when it is deleted or names another page', async () => {
+        const { view, root, store, notes, handlers, file } = fixture({ 'Web/IBCC.md': IBCC, 'In/Storm.md': '' });
+        const page = { source: 'https://s.org/storm' };
+        notes['In/Storm.md'] = page;
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        const move = (path: string) => { store.delete('In/Storm.md'); delete notes['In/Storm.md']; store.set(path, ''); notes[path] = page; };
+        move('Lit/Storm.md'); handlers.rename(file('Lit/Storm.md'), 'In/Storm.md'); await settle();
+        expect(noteButtons(root)).toEqual(['Open Lit/Storm.md']);
+        notes['Lit/Storm.md'] = {}; handlers.changed(file('Lit/Storm.md')); await settle();
+        expect(noteButtons(root)).toEqual([]);
+        notes['Lit/Storm.md'] = page; handlers.changed(file('Lit/Storm.md')); await settle();
+        store.delete('Lit/Storm.md'); handlers.delete(file('Lit/Storm.md')); await settle();
+        expect(noteButtons(root)).toEqual([]);
+    });
+    it('does not take a shelf for a note about its own page', async () => {
+        const { view, root, notes } = fixture({ 'Web/IBCC.md': IBCC });
+        notes['Web/IBCC.md'] = { url: 'https://s.org/storm' };
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        expect(noteButtons(root)).toEqual([]);
     });
     const feedOf = (...pages: string[]) => `<rss><channel>${pages.map(page => `<item><title>${page}</title><pubDate>1 Jun 2026</pubDate><enclosure url="https://s.org/${page}"/></item>`).join('')}</channel></rss>`;
     const checkButton = (root: ParentNode) => root.querySelector<HTMLButtonElement>('[aria-label="Check for new entries"]');

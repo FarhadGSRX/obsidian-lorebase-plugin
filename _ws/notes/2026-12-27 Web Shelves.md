@@ -70,9 +70,11 @@ fg's words: "We can follow the same pattern for Youtube Channels and Podcasts to
 
 1. A shelf with a `feed` has a refresh button. New items go at the top of a `## <year>` section. No line already in the note changes, and checking twice adds nothing.
 2. A podcast's whole feed fills an empty shelf. The script writes a YouTube channel's first list, under the channel's own playlists.
-3. An entry shows a link to a note elsewhere in the vault whose `url` or `source` property is the entry's address. It appears when the note joins the vault. Nothing is written, and a note linked by hand comes first.
-4. A YouTube video is one entry, whatever form its address takes.
+3. An entry shows a link to a note elsewhere in the vault whose `url` or `source` property is the entry's address. It appears when the note joins the vault and follows it when it's moved. Nothing is written, and a note linked by hand comes first.
+4. A YouTube video is one entry, whichever of YouTube's usual addresses it has.
 
 **When it goes wrong:** an address that isn't a feed, or a note whose end is inside an open code block: nothing is written, and a message says why.
+
+**Known limits:** a podcast that gives an episode a page of its own and later reuses that page adds the episode twice (not seen in nine real feeds). With two notes for one page, one is shown. A podcast whose rows use audio addresses can't recognize a clip of an episode's page.
 
 `_ws/scripts/site-list.mjs` writes the first version of a site's note from its contents pages. IBCC's page (2026-12-14) lists 289 chapters in 413 rows, because some sit under more than one heading.

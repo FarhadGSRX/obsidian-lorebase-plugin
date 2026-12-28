@@ -33,7 +33,7 @@ export class WebShelfService {
     async load(): Promise<WebShelf[]> {
         const files = this.app.vault.getMarkdownFiles();
         const shelves = await Promise.all(files.filter(file => this.contains(file.path)).map(file => this.read(file)));
-        const notes = new Map(files.map(file => [this.pageOf(file), file.path]));
+        const notes = new Map(files.flatMap(file => this.pagesOf(file).map(page => [page, file.path] as const)));
         for (const entry of shelves.flatMap(shelf => entriesIn(shelf.sections))) entry.foundNote = notes.get(entry.key) ?? null;
         return shelves.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
     }
@@ -61,12 +61,13 @@ export class WebShelfService {
         return { added, gap: added > 0 && added === items.length && hadEntries };
     }
 
-    /** The page that a note elsewhere in the vault is about, from its own properties. `source` is Obsidian Web Clipper's name for it. */
-    pageOf(file: TFile): string | null {
-        if (this.contains(file.path)) return null;
-        const properties = Object.entries(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {});
-        const address = properties.find(([name, value]) => /^(url|source)$/i.test(name) && webAddress(value));
-        return address ? entryKey(address[1] as string) : null;
+    /** The pages that a note elsewhere in the vault names in its own properties. `source` is Obsidian Web Clipper's name for one. */
+    pagesOf(file: TFile): string[] {
+        if (this.contains(file.path)) return [];
+        return Object.entries(this.app.metadataCache.getFileCache(file)?.frontmatter ?? {})
+            .filter(([name]) => /^(url|source)$/i.test(name))
+            .flatMap(([, value]) => [value].flat().map(webAddress))
+            .flatMap(address => address ? [entryKey(address)] : []);
     }
 
     private groupOf(path: string): string {

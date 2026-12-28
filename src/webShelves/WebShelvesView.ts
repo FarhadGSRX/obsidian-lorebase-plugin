@@ -58,16 +58,16 @@ export class WebShelvesView extends ItemView {
     }
 
     async onOpen(): Promise<void> {
-        const changed = (file: { path: string }): void => { if (this.service.contains(file.path)) void this.refresh(); };
+        const hasEntry = (test: (entry: Entry) => boolean): boolean => this.shelves.some(shelf => entriesIn(shelf.sections).some(test));
+        const isShown = (path: string): boolean => this.service.contains(path) || hasEntry(entry => entry.foundNote === path);
         this.registerEvent(this.app.metadataCache.on('changed', file => {
-            const page = this.service.pageOf(file);
-            if (page && this.shelves.some(shelf => entriesIn(shelf.sections).some(entry => entry.key === page))) void this.refresh();
-            else changed(file);
+            const pages = this.service.pagesOf(file);
+            if (isShown(file.path) || (pages.length && hasEntry(entry => pages.includes(entry.key)))) void this.refresh();
         }));
-        this.registerEvent(this.app.vault.on('delete', changed));
+        this.registerEvent(this.app.vault.on('delete', file => { if (isShown(file.path)) void this.refresh(); }));
         this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
             if (this.shelfPath === oldPath) this.shelfPath = file.path;
-            changed(this.service.contains(oldPath) ? { path: oldPath } : file);
+            if (isShown(oldPath) || this.service.contains(file.path)) void this.refresh();
         }));
         await this.refresh();
     }

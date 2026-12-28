@@ -37,9 +37,11 @@ interface EntryLine { prefix: string; box: string; done: boolean; body: string; 
 export function entryKey(url: string): string {
     try {
         const { host, pathname, search, searchParams, hash } = new URL(url);
-        const video = /^((www|m)\.)?youtube\.com$/.test(host) && pathname === '/watch' ? searchParams.get('v') : host === 'youtu.be' ? pathname.slice(1) : null;
+        const video = host === 'youtu.be' ? pathname.split('/')[1]
+            : /(^|\.)youtube\.com$/.test(host) ? /^\/(?:live|shorts|embed)\/([\w-]+)/.exec(pathname)?.[1] ?? (pathname === '/watch' && searchParams.get('v')) : null;
         if (video) return `youtube.com/watch?v=${video}`;
-        return host.replace(/^www\./, '') + pathname.replace(/\/+$/, '') + search + (/^#[/!]/.test(hash) ? hash : '');
+        const query = search.slice(1).split('&').filter(part => part && !/^utm_/i.test(part)).join('&');
+        return host.replace(/^www\./, '') + pathname.replace(/\/+$/, '') + (query && `?${query}`) + (/^#[/!]/.test(hash) ? hash : '');
     } catch {
         return url;
     }
@@ -243,7 +245,7 @@ function addToYear(original: string, year: string, rows: readonly string[]): str
     if (own >= 0) return typeof ownList === 'number' ? insert(ownList, rows) : insert(own + 1, ['', ...rows, '']);
     const section = [`## ${year}`, '', ...rows];
     if (below >= 0) return insert(below, [...(below > 0 && lines[below - 1].trim() ? [''] : []), ...section, '']);
-    const text = content.trimEnd();
+    const text = content.replace(/[\r\n]+$/, '');
     const gap = text ? `${ending}\n${ending}\n` : '';
     return text + gap + section.join(`${ending}\n`) + `${ending}\n`;
 }

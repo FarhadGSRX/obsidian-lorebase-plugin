@@ -55,9 +55,14 @@ describe('entryKey', () => {
         expect(new Set(['https://a.org/p', 'http://www.a.org/p/', 'https://A.org/p/#top'].map(entryKey)).size).toBe(1);
     });
     it('knows a YouTube video by its id', () => {
-        const same = ['https://www.youtube.com/watch?v=aB1', 'https://youtu.be/aB1?t=30', 'https://m.youtube.com/watch?list=PL1&v=aB1&t=9s'];
+        const same = ['https://www.youtube.com/watch?v=aB1', 'https://youtu.be/aB1?t=30', 'https://m.youtube.com/watch?list=PL1&v=aB1&t=9s', 'https://youtu.be/aB1/', 'https://www.youtube.com/live/aB1?si=x', 'https://www.youtube.com/shorts/aB1', 'https://music.youtube.com/watch?v=aB1'];
         expect(new Set(same.map(entryKey))).toEqual(new Set(['youtube.com/watch?v=aB1']));
         expect(entryKey('https://www.youtube.com/@StrongMed')).toBe('youtube.com/@StrongMed');
+        expect(entryKey('https://notyoutube.com/watch?v=aB1')).toBe('notyoutube.com/watch?v=aB1');
+    });
+    it('ignores tracking parts only', () => {
+        expect(entryKey('https://a.org/p?utm_source=x&id=2&utm_medium=y')).toBe('a.org/p?id=2');
+        expect(entryKey('https://a.org/p?utm_source=x')).toBe('a.org/p');
     });
     it('keeps the query, the path case and routes held in the fragment', () => {
         expect(new Set(['https://a.org/p', 'https://a.org/p?x=1', 'https://a.org/P', 'https://a.org/p#/r', 'https://a.org/p#!r'].map(entryKey)).size).toBe(5);
