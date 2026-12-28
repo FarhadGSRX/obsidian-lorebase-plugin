@@ -53,8 +53,11 @@ cover: optional image, a vault path or an address
 ### Subsection
 - [ ] [Unread article](https://example.org/a)
 - [x] [Read article](https://example.org/b) [[My own note]] ✅ 2026-12-27
+- [ ] [Another](https://example.org/d), which [[Some note]] mentions
 - [An article with no checkbox counts as unread](https://example.org/c)
 ```
+
+The linked note is the wikilink straight after the address. Any other wikilink is the user's own text, and is never changed. Code blocks and comments are skipped.
 
 An entry is its page address without the part after `#`, so two links into one chapter are one entry.
 

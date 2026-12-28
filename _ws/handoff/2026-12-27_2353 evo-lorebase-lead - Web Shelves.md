@@ -17,7 +17,9 @@ Last Updated: 2026-12-27
 
 **To see the screen without Obsidian:** a small preview is in `~/.cache/lorebase-preview/` (`build.mjs` bundles the real view with a stub of Obsidian's API). It reads `../notes/IBCC.md`, so point that at the note in the vault.
 
-## What the check found (none fixed yet)
+## What the check found
+
+**Fixed on 2026-12-28,** each with a test that failed first, except one part of 5: `[/]` and `[-]` still come back as `[ ]` after being ticked and unticked, because the note doesn't record what they were. Obsidian's own checkbox does the same.
 
 Ticking and unticking held up: nothing outside the ticked rows changed. Still to fix:
 

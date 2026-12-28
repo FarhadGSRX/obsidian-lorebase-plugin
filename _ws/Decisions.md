@@ -13,7 +13,7 @@ Last Updated: 2026-12-27
 
 **Rationale.** fg asked for websites first, then said the same idea should cover podcasts and YouTube channels. All three are lists of links to tick off, and that is already the form of his shelves. The note works without the plugin. Upstream's files change by about 35 lines, so releases stay easy to merge. The full comparison is in [[Code/Lorebase/_ws/notes/2026-12-27 Web Shelves|the design note]].
 
-**Alternatives rejected.** An eighth media type: more than 40 upstream files, merged again with every release. The TV library for YouTube: its episodes can't hold a link. One library for each kind: three copies of the same screen.
+**Alternatives rejected.** Books, with a note for each article: IBCC alone would need 289 notes, and nothing would show how much of a site is done. Custom Groups: they only collect items that are already in a library. An eighth media type: more than 40 upstream files, merged again with every release. The TV library for YouTube: its episodes can't hold a link. One library for each kind: three copies of the same screen.
 
 **Consequences.** A shelf can't be rated, put in a custom group or counted in Statistics.
 
