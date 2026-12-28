@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-28 16:25
+Last Updated: 2026-12-28 17:22
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -11,7 +11,7 @@ Status: 🤖
 
 **Objective.** fg's mission: track what he learns from in Lorebase. That's critical care websites, YouTube channels and podcasts, item by item.
 
-**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The second build (source `2a54abf`: refresh button for feeds, automatic links to notes) was installed on 2026-12-28 at 16:24 with his OK. It has never run in the real Obsidian app. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
+**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The second build (source `2a54abf`: refresh button for feeds, automatic links to notes) was installed on 2026-12-28 at 16:24 with his OK, and had synced to CX1 and the Mac by 16:28. It has never run in the real Obsidian app, and nothing was ticked in any shelf by 17:22. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
 
 **Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
 
@@ -39,3 +39,7 @@ Status: 🤖
 - 2026-12-28 16:25 [fact] `C:/Apps/Obsidian/Obsidian.com commands` on CX1 lists the running app's commands, which shows what is loaded. The Mac's CLI crashed over `hc exec`.
 - 2026-12-28 16:25 [fact] happy-dom can't parse CDATA in XML, so test feeds in headless Edge (`~/.cache/lorebase-preview/feedcheck/`).
 - 2026-12-28 16:25 [fact] Backup from before the second install: `~/Backups/2026-12-28-lorebase-before-feeds/plugin/`. Its `data.json` may hold logins: never open or print it.
+- 2026-12-28 17:22 [fact] fg asked why the websites don't use Bases like evo/rec-director's movies (`2-Domains/9-Rec/_ws/shelves/Movies`, one note each in Lorebase's own Movies library). The answer and his choice are in `_ws/Decisions.md`, 2026-12-28.
+- 2026-12-28 17:22 [fact] IBCC Podcast's feed stops in May 2023, so its refresh button should find nothing. Strong Medicine is the shelf to test refresh with.
+- 2026-12-28 17:22 [gotcha] A row fg deletes from a shelf with a feed comes back at the next refresh while the feed still lists it. He's been told. If it bothers him, that needs a design change.
+- 2026-12-28 17:22 [gotcha] An `ask_fg` OK covers one build. Ask again before installing the next.
