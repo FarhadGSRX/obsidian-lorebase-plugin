@@ -30,4 +30,8 @@ Ticking and unticking held up: nothing outside the ticked rows changed. Still to
 5. **Low.** Odd Markdown: an inline code span in triple backticks at the start of a line hides every later entry; a fence opened on a bullet, and links inside comments, count as entries; links in callouts don't; `[/]` and `[-]` come back as `[ ]`; `[T](url 'tip')` and doubly nested parentheses are misread.
 6. **Low.** Keyboard focus is lost after each tick.
 
+**A second check, on the fixes,** found two bugs they had brought in, now fixed the same way: a note link could land inside a web link that was misread, and `%%` in a sentence or an unclosed code block could hide later entries. The rules are stricter now: an address is only read where it's safe to edit around it, only the date that ends the line is ours, and a multi-line comment has to start its line. Its random test (285,000 edits) then came back clean.
+
+**When `shelves/` is conformed:** one line in `Pulmonology.md`, "A Review of ACR/CHEST Clinical Practice Guidelines…", has an address cut off by an old import, with no closing bracket. It won't be listed until that's repaired.
+
 **Tell fg:** Books and Custom Groups were ruled out, and why, belongs in Decisions. The name is Web Shelves, not "MedLearn - Websites". 60 of IBCC's 289 pages are listed under more than one title, so ticking "Monomorphic VT storm" also ticks "Torsade de pointes".
