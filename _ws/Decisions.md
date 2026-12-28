@@ -1,0 +1,34 @@
+---
+Type: data
+Date Created: 2026-12-27
+Last Updated: 2026-12-27
+---
+# Decisions — Lorebase
+
+> Append-only, reverse-chron. Each entry: date · decision · rationale · alternatives rejected.
+
+## 2026-12-27 · Our build keeps the plugin's id and version
+
+**Decision.** Our build goes into the vault's existing `lorebase` plugin folder, with upstream's id and version number. When Obsidian offers a Lorebase update, that's the signal to merge the release here, not to click Update.
+
+**Rationale.** The same id keeps fg's settings, hotkeys and views. Obsidian (1.16.2, read in its app code) offers an update when the catalog's version is newer than the installed one, and it replaces `main.js`, `styles.css` and `manifest.json` only when someone clicks. It doesn't touch `data.json`. An accidental click, "Update all" included, costs one reinstall.
+
+**Alternatives rejected.** A new id (`lorebase-fg`): it starts with empty settings and new command ids, and both plugins could run on the same notes. A very high version number, so that no update is offered: the plugin compares its version with the last one seen to decide when to show What's New, and saves the highest, so a return to the stock version would stay silent. It would also hide the update signal.
+
+**Consequences.** Look at this again if our version drifts so far that upstream's releases no longer matter to it.
+
+## 2026-12-27 · Our builds are never committed
+
+**Decision.** `main.js` and `styles.css` on `fg-main` stay byte for byte as upstream committed them. We build locally, copy the result to where it's needed, and restore the two files.
+
+**Rationale.** If only upstream changes them, git takes its copy with no conflict. Tested on a scratch clone, merging 4.0.1 into a branch cut from 4.0.0: with only a source change of ours, the merge was clean; with a build of ours committed, `main.js` conflicted. Nothing needs our build in git, because the vault's own sync carries the installed plugin. It also keeps about 7.6 MB of minified text out of every commit.
+
+**Alternatives rejected.** Commit our build and rebuild after each merge: a conflict every release, and a merge that happens to come out clean could leave a mixed bundle that nobody notices. Remove the two files from `fg-main`: every upstream release that changes them would conflict.
+
+**Consequences.** On `fg-main` the committed `main.js` doesn't match the source once we change something. Always build; never install the committed copy.
+
+## 2026-12-27 · SVG files are checked out with LF
+
+**Decision.** `.gitattributes` on `fg-main` has one more line, `*.svg text eol=lf`.
+
+**Rationale.** Upstream's file doesn't list SVG, so Windows checked one out with CRLF. The build puts that file inside `styles.css`, so a Windows build differed from upstream's. With the line, a build of unchanged 4.0.1 source matches both committed files exactly, which makes "does the build reproduce upstream's?" a usable check.
