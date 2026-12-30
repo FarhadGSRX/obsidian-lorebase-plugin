@@ -87,9 +87,9 @@ describe('web shelves screen', () => {
         expect(store.get('Media/Podcasts/Hardcore.md')).toMatch(/^- \[x\] \[Ep\]/);
     });
     it('shows a shelf once when one folder is inside another, grouped by the inner one', async () => {
-        const { view, root } = fixture({ 'Media/Podcasts/A.md': '', 'Media/Sites/B.md': '' }, ['Media', 'Media/Podcasts']);
+        const { view, root } = fixture({ 'Media/Podcasts/A.md': '', 'Media/Podcasts/History/C.md': '', 'Media/Sites/B.md': '' }, ['Media', 'Media/Podcasts']);
         await view.onOpen();
-        expect(text(root, '.lorebase-shelf-heading, .lorebase-shelf-card-title')).toEqual(['Podcasts', 'A', 'Sites', 'B']);
+        expect(text(root, '.lorebase-shelf-heading, .lorebase-shelf-card-title')).toEqual(['History', 'C', 'Podcasts', 'A', 'Sites', 'B']);
     });
     it('opens a shelf and lists its sections, with a page listed twice counted once', async () => {
         const { view, root } = fixture({ 'Web/IBCC.md': IBCC });

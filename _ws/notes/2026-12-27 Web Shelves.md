@@ -1,7 +1,7 @@
 ---
 Type: info
 Date Created: 2026-12-27
-Last Updated: 2026-12-28
+Last Updated: 2026-12-30
 ---
 # Web Shelves
 
@@ -54,6 +54,7 @@ feed: optional, a podcast's RSS feed or a YouTube channel's feed
 ### Subsection
 - [ ] [Unread article](https://example.org/a)
 - [x] [Read article](https://example.org/b) [[My own note]] ✅ 2026-12-27
+- [-] [Skipped article](https://example.org/e)
 - [ ] [Another](https://example.org/d), which [[Some note]] mentions
 - [An article with no checkbox counts as unread](https://example.org/c)
 ```
@@ -76,5 +77,17 @@ fg's words: "We can follow the same pattern for Youtube Channels and Podcasts to
 **When it goes wrong:** an address that isn't a feed, or a note whose end is inside an open code block: nothing is written, and a message says why.
 
 **Known limits:** a podcast that gives an episode a page of its own and later reuses that page adds the episode twice (not seen in nine real feeds). With two notes for one page, one is shown. A podcast whose rows use audio addresses can't recognize a clip of an episode's page.
+
+## Third round, 2026-12-30
+
+Ordered by evo/media-mgr from fg's answers, for his podcasts and channels outside medicine: "Just a tick for finished, a [-] for skipped or otherwise", and shelves in `2-Domains/9-Rec/Media/Podcasts` and `YouTube` beside `Medicine/_ws/WebShelves`. How it looks and counts is in `_ws/Decisions.md`.
+
+**Done means**
+
+1. He can skip an entry that is to do, and bring it back. Only the box changes, in every row for that page.
+2. Skipped entries are left out of To do, Done and the total, and can be listed by themselves. The refresh button never adds one again.
+3. The settings take a list of folders, and the one folder saved by the older version still works.
+
+**Known limits:** a row with no checkbox, or with another mark such as `[/]`, comes back as `[ ]` after a tick or a skip. A finished entry has to be unticked before it can be skipped.
 
 `_ws/scripts/site-list.mjs` writes the first version of a site's note from its contents pages. IBCC's page (2026-12-14) lists 289 chapters in 413 rows, because some sit under more than one heading.

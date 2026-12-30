@@ -1,11 +1,21 @@
 ---
 Type: data
 Date Created: 2026-12-27
-Last Updated: 2026-12-27
+Last Updated: 2026-12-30
 ---
 # Decisions — Lorebase
 
 > Append-only, reverse-chron. Each entry: date · decision · rationale · alternatives rejected.
+
+## 2026-12-30 · An entry can be skipped, and shelves can sit in several folders
+
+**Decision.** `- [-]` means skipped. Skipped entries are left out of the total ("1 of 2 done · 1 skipped") and have their own filter. A button on each row that is still to do skips it, and clicking its circle brings it back. Skipping writes no date. Web Shelves reads a list of folders. Shelves from all of them share one screen, under one heading for each kind: a note goes under the first folder below the shelves' folder, or under that folder's own name when it sits directly in it.
+
+**Rationale.** fg: "Just a tick for finished, a [-] for skipped or otherwise". He wants shelves outside medicine where he can see them, in `2-Domains/9-Rec/Media/Podcasts` and `YouTube`, while `Medicine/_ws/WebShelves` stays. `[-]` is already the vault's mark for cancelled.
+
+**Alternatives rejected.** Skip only in the row's menu: two clicks for something he may do to hundreds of episodes. A skip button on finished rows too: one wrong click would lose the date. A separate heading for each folder: two headings called Podcasts.
+
+**Consequences.** Going back to an older build loses the list of folders, and it has to be set again. Every note in a shelves folder becomes a shelf, so his notes about episodes go somewhere else.
 
 ## 2026-12-28 · Web Shelves tracks what's done, and only recognizes notes
 
