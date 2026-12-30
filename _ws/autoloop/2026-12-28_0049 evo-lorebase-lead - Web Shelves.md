@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-30 12:16
+Last Updated: 2026-12-30 13:14
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -11,7 +11,7 @@ Status: 🤖
 
 **Objective.** fg's mission: track what he learns from in Lorebase. That's critical care websites, YouTube channels and podcasts, item by item.
 
-**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The third build (source `7c459e6`: skipping with `[-]`, several folders) was installed on 2026-12-30 at 12:15 with his OK. I have never seen it run in the real Obsidian app, and nothing was ticked in any shelf by 2026-12-30 10:25. evo/media-mgr is choosing his non-medical podcasts and channels with him, for `2-Domains/9-Rec/Media/Podcasts` and `YouTube`. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
+**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The third build (source `7c459e6`: skipping with `[-]`, several folders) was installed on 2026-12-30 at 12:15 with his OK, and the Mac had it by 12:19. CX1 was offline then, so its copy isn't checked. I have never seen it run in the real Obsidian app, and nothing was ticked or skipped in the four medical shelves by 2026-12-30 13:14. evo/media-mgr is choosing his non-medical podcasts and channels with him, for `2-Domains/9-Rec/Media/Podcasts` and `YouTube`. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
 
 **Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/media-mgr (sponsor since 2026-12-30) in `ws-lorebase`, and evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
 
@@ -47,3 +47,5 @@ Status: 🤖
 - 2026-12-30 10:50 [fact] A note property such as `owned: true` can already be filtered in the movie, TV and anime libraries with no new code. "Is false" matches only notes that say `false`, not notes without the property.
 - 2026-12-30 12:16 [fact] Backup from before the third install: `~/Backups/2026-12-30-lorebase-before-skipping/plugin/`. Its `data.json` may hold logins: never open or print it. Older builds read one folder, so going back to one loses the list of folders.
 - 2026-12-30 12:16 [fact] The preview in `~/.cache/lorebase-preview/` now shows the Media settings too: `page1.html?settings`, and `?settings&edit`.
+- 2026-12-30 13:14 [instruction] fg's words, passed on by evo/media-mgr (Zulip 10027): "Just a tick for finished, a [-] for skipped or otherwise, and a way to link to a litnote or review note if one is generated from it." No ratings, and no place to resume inside an episode.
+- 2026-12-30 13:14 [gotcha] A new build reaches a machine only through the vault's sync, so check CX1's `main.js` hash (`e3bff6869882…`) before telling fg to reopen Obsidian there.
