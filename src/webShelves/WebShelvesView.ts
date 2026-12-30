@@ -1,18 +1,21 @@
 import { FuzzySuggestModal, ItemView, Menu, Notice, setIcon, TFile, type App, type ViewStateResult, type WorkspaceLeaf } from 'obsidian';
-import { countEntries, entriesIn, type Entry, type ShelfSection } from './note';
+import { countEntries, entriesIn, type Entry, type EntryCount, type EntryState, type ShelfSection } from './note';
 import type { WebShelf, WebShelfService } from './WebShelfService';
 import { WEB_SHELVES_ICON } from '../mediaPresentation';
 
 export const VIEW_TYPE_WEB_SHELVES = 'lorebase-web-shelves';
 
-const FILTERS = { all: 'All', todo: 'To do', done: 'Done' } as const;
-type Filter = keyof typeof FILTERS;
+type Filter = 'all' | EntryState;
+const FILTERS: Record<Filter, string> = { all: 'All', todo: 'To do', done: 'Done', skipped: 'Skipped' };
+const STATE_ICONS: Record<EntryState, string> = { todo: 'circle', done: 'circle-check', skipped: 'circle-minus' };
 
-const progressText = ({ total, done }: { total: number; done: number }): string =>
-    total ? `${done} of ${total} done` : 'No entries yet';
+function progressText({ total, done, skipped }: EntryCount): string {
+    if (!total) return skipped ? 'All skipped' : 'No entries yet';
+    return `${done} of ${total} done${skipped ? ` · ${skipped} skipped` : ''}`;
+}
 
-function renderProgressBar(parent: HTMLElement, { total, done }: { total: number; done: number }): void {
-    parent.createEl('progress', { cls: 'lorebase-shelf-bar', attr: { max: String(total || 1), value: String(done), 'aria-label': progressText({ total, done }) } });
+function renderProgressBar(parent: HTMLElement, count: EntryCount): void {
+    parent.createEl('progress', { cls: 'lorebase-shelf-bar', attr: { max: String(count.total || 1), value: String(count.done), 'aria-label': progressText(count) } });
 }
 
 function iconButton(parent: HTMLElement, icon: string, label: string, cls: string, onClick: (event: MouseEvent) => void): HTMLButtonElement {
@@ -206,7 +209,7 @@ export class WebShelvesView extends ItemView {
     }
 
     private matches(entry: Entry): boolean {
-        return (this.filter === 'all' || entry.done === (this.filter === 'done')) && entry.title.toLowerCase().includes(this.query);
+        return (this.filter === 'all' || entry.state === this.filter) && entry.title.toLowerCase().includes(this.query);
     }
 
     private renderSection(parent: HTMLElement, shelf: WebShelf, section: ShelfSection): void {
@@ -215,13 +218,13 @@ export class WebShelvesView extends ItemView {
             .filter(group => group.entries.length);
         if (!groups.length) return;
         const open = Boolean(this.query) || this.openSections.has(section.title);
-        const { total, done } = countEntries([section]);
+        const { total, done, skipped } = countEntries([section]);
         const el = parent.createEl('section', { cls: 'lorebase-shelf-section' });
         const header = el.createEl('button', { cls: 'lorebase-shelf-section-header', attr: { type: 'button', 'aria-expanded': String(open) } });
         header.dataset.focus = `## ${section.title}`;
         setIcon(header.createSpan({ cls: 'lorebase-shelf-section-icon' }), open ? 'chevron-down' : 'chevron-right');
         header.createSpan({ cls: 'lorebase-shelf-section-title', text: section.title || 'General' });
-        header.createSpan({ cls: 'lorebase-shelf-section-count', text: `${done}/${total}` });
+        header.createSpan({ cls: 'lorebase-shelf-section-count', text: total || !skipped ? `${done}/${total}` : 'skipped' });
         header.addEventListener('click', () => {
             if (!this.openSections.delete(section.title)) this.openSections.add(section.title);
             this.updateList();
@@ -235,15 +238,18 @@ export class WebShelvesView extends ItemView {
 
     private renderEntry(parent: HTMLElement, shelf: WebShelf, entry: Entry, place: string): void {
         const row = parent.createDiv({ cls: 'lorebase-shelf-entry' });
-        row.toggleClass('is-done', entry.done);
-        const check = iconButton(row, entry.done ? 'circle-check' : 'circle', `Done: ${entry.title}`, 'lorebase-shelf-check clickable-icon',
-            () => { void this.save(this.service.setDone(shelf.path, entry.key, !entry.done)); });
+        const todo = entry.state === 'todo';
+        if (!todo) row.addClass(`is-${entry.state}`);
+        const setState = (state: EntryState): void => { void this.save(this.service.setState(shelf.path, entry.key, state)); };
+        const check = iconButton(row, STATE_ICONS[entry.state], `${entry.state === 'skipped' ? 'Skipped' : 'Done'}: ${entry.title}`, 'lorebase-shelf-check clickable-icon',
+            () => setState(todo ? 'done' : 'todo'));
         check.setAttribute('role', 'checkbox');
-        check.setAttribute('aria-checked', String(entry.done));
+        check.setAttribute('aria-checked', String(!todo));
         row.createEl('a', { cls: 'lorebase-shelf-entry-title', text: entry.title, attr: { href: entry.url, target: '_blank', rel: 'noopener' } });
         if (entry.doneOn) row.createSpan({ cls: 'lorebase-shelf-done-on', text: entry.doneOn });
         const note = entry.note ?? entry.foundNote;
         if (note) iconButton(row, 'file-text', `Open ${note}`, 'lorebase-shelf-note clickable-icon', () => { void this.app.workspace.openLinkText(note, shelf.path, 'tab'); });
+        if (todo) iconButton(row, 'circle-minus', `Skip ${entry.title}`, 'lorebase-shelf-skip clickable-icon', () => setState('skipped'));
         iconButton(row, 'more-horizontal', `More for ${entry.title}`, 'lorebase-shelf-more clickable-icon', event => this.showEntryMenu(event, shelf, entry));
         for (const el of Array.from(row.querySelectorAll<HTMLElement>('button, a'))) el.dataset.focus = `${el.className}\n${place}`;
     }

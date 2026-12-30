@@ -1,6 +1,6 @@
 import { normalizePath, requestUrl, TFile, type App } from 'obsidian';
 import { parseFeed } from './feed';
-import { addEntries, countEntries, entriesIn, entryKey, linkEntryNote, parseShelf, setEntryDone, type ShelfSection } from './note';
+import { addEntries, entriesIn, entryKey, linkEntryNote, parseShelf, setEntryState, type EntryState, type ShelfSection } from './note';
 
 export interface WebShelf {
     path: string;
@@ -38,8 +38,8 @@ export class WebShelfService {
         return shelves.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
     }
 
-    setDone(path: string, key: string, done: boolean): Promise<void> {
-        return this.edit(path, content => setEntryDone(content, key, done, today()));
+    setState(path: string, key: string, state: EntryState): Promise<void> {
+        return this.edit(path, content => setEntryState(content, key, state, today()));
     }
 
     linkNote(path: string, key: string, note: TFile | null): Promise<void> {
@@ -53,7 +53,7 @@ export class WebShelfService {
         let added = 0;
         let hadEntries = false;
         await this.edit(shelf.path, content => {
-            hadEntries = countEntries(parseShelf(content)).total > 0;
+            hadEntries = entriesIn(parseShelf(content)).length > 0;
             const result = addEntries(content, items);
             added = result.added;
             return result.content;

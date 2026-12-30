@@ -2,11 +2,12 @@
 
 import type { FeedItem } from './feed';
 
+export type EntryState = 'todo' | 'done' | 'skipped';
 export interface Entry {
     key: string;
     title: string;
     url: string;
-    done: boolean;
+    state: EntryState;
     /** YYYY-MM-DD, or null when the entry was ticked without a date. */
     doneOn: string | null;
     /** Link path of the user's own note about the entry. */
@@ -30,8 +31,9 @@ const FENCE_OPEN = /^((?:\s|>|[-*+]\s|\d+[.)]\s)*)(`{3,}(?!.*`)|~{3,})/;
 const FENCE_CLOSE = /^[\s>]*(`{3,}|~{3,})\s*$/;
 /** A comment over several lines has to start its line, so that a stray %% in a sentence hides nothing. */
 const COMMENT_OPEN = /^[\s>]*(%%|<!--)/;
+const MARKS: Record<EntryState, string> = { todo: ' ', done: 'x', skipped: '-' };
 
-interface EntryLine { prefix: string; box: string; done: boolean; body: string; link: { title: string; url: string; end: number } }
+interface EntryLine { prefix: string; box: string; state: EntryState; body: string; link: { title: string; url: string; end: number } }
 
 /** Two links into one page are one entry, so the fragment is dropped unless it holds the route. */
 export function entryKey(url: string): string {
@@ -68,7 +70,10 @@ function readLink(body: string): EntryLine['link'] | null {
 function readEntryLine(line: string): EntryLine | null {
     const bullet = BULLET.exec(line);
     const link = bullet && readLink(hideComments(bullet[3]));
-    return link ? { prefix: bullet[1], box: bullet[2] ? `[${bullet[2]}] ` : '', done: bullet[2]?.toLowerCase() === 'x', body: bullet[3], link } : null;
+    if (!link) return null;
+    const mark = bullet[2]?.toLowerCase();
+    const state = mark === MARKS.done ? 'done' : mark === MARKS.skipped ? 'skipped' : 'todo';
+    return { prefix: bullet[1], box: bullet[2] ? `[${bullet[2]}] ` : '', state, body: bullet[3], link };
 }
 
 /** Calls back for each line outside the frontmatter, code blocks and comments. A returned string replaces the line. */
@@ -132,17 +137,17 @@ export function parseShelf(content: string): ShelfSection[] {
         const { body, link } = found;
         const after = body.slice(link.end);
         list.entries.push({
-            key: entryKey(link.url), title: link.title, url: link.url, done: found.done,
-            doneOn: found.done ? DONE_STAMP.exec(after)?.[1] ?? null : null,
+            key: entryKey(link.url), title: link.title, url: link.url, state: found.state,
+            doneOn: found.state === 'done' ? DONE_STAMP.exec(after)?.[1] ?? null : null,
             note: NOTE_LINK.exec(after)?.[1].trim() ?? null,
         });
     });
 
-    const merged = new Map<string, Pick<Entry, 'done' | 'doneOn' | 'note'>>();
+    const merged = new Map<string, Pick<Entry, 'state' | 'doneOn' | 'note'>>();
     for (const entry of entriesIn(sections)) {
         const seen = merged.get(entry.key);
         merged.set(entry.key, {
-            done: entry.done || Boolean(seen?.done),
+            state: (['done', 'skipped'] as const).find(state => entry.state === state || seen?.state === state) ?? 'todo',
             doneOn: seen?.doneOn ?? entry.doneOn,
             note: seen?.note ?? entry.note,
         });
@@ -151,9 +156,17 @@ export function parseShelf(content: string): ShelfSection[] {
     return sections;
 }
 
-export function countEntries(sections: readonly ShelfSection[]): { total: number; done: number } {
-    const states = new Map(entriesIn(sections).map(entry => [entry.key, entry.done]));
-    return { total: states.size, done: [...states.values()].filter(Boolean).length };
+export interface EntryCount {
+    /** Everything but the skipped entries. */
+    total: number;
+    done: number;
+    skipped: number;
+}
+
+export function countEntries(sections: readonly ShelfSection[]): EntryCount {
+    const states = [...new Map(entriesIn(sections).map(entry => [entry.key, entry.state])).values()];
+    const count = (state: EntryState): number => states.filter(other => other === state).length;
+    return { total: states.length - count('skipped'), done: count('done'), skipped: count('skipped') };
 }
 
 function editEntry(content: string, key: string, edit: (line: EntryLine) => string | null): string {
@@ -169,12 +182,11 @@ function append(body: string, text: string): string {
     return body.slice(0, body.length - id.length).trimEnd() + ` ${text}` + id;
 }
 
-export function setEntryDone(content: string, key: string, done: boolean, today: string): string {
-    return editEntry(content, key, line => {
-        if (line.done === done) return null;
-        const { prefix, body, link } = line;
-        return done ? `${prefix}[x] ${append(body, `✅ ${today}`)}`
-            : `${prefix}[ ] ${body.slice(0, link.end)}${body.slice(link.end).replace(DONE_STAMP, '')}`;
+export function setEntryState(content: string, key: string, state: EntryState, today: string): string {
+    return editEntry(content, key, ({ prefix, body, link, state: before }) => {
+        if (before === state) return null;
+        const undated = before === 'done' ? body.slice(0, link.end) + body.slice(link.end).replace(DONE_STAMP, '') : body;
+        return `${prefix}[${MARKS[state]}] ${state === 'done' ? append(body, `✅ ${today}`) : undated}`;
     });
 }
 

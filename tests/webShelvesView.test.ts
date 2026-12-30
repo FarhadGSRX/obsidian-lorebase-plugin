@@ -92,6 +92,35 @@ describe('web shelves screen', () => {
         click(root, '.lorebase-shelf-check', 2); await settle();
         expect(store.get('Web/IBCC.md')).toBe(IBCC);
     });
+    it('skips an entry from its row on every listing, leaves it out of the total, and brings it back', async () => {
+        const { view, root, store } = fixture({ 'Web/IBCC.md': IBCC });
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        click(root, '.lorebase-shelf-section-header', 0); click(root, '.lorebase-shelf-section-header', 1);
+        const labels = () => [...root.querySelectorAll('.lorebase-shelf-check')].map(node => `${node.getAttribute('aria-label')} ${node.getAttribute('aria-checked')}`);
+        expect([...root.querySelectorAll('.lorebase-shelf-skip')].map(node => node.getAttribute('aria-label'))).toEqual(['Skip Storm', 'Skip Storm again', 'Skip Stroke']);
+        click(root, '.lorebase-shelf-skip', 0); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(IBCC.replace('[ ] [Storm]', '[-] [Storm]').replace('[ ] [Storm again]', '[-] [Storm again]'));
+        expect(labels()).toEqual(['Skipped: Storm true', 'Done: Torsade true', 'Skipped: Storm again true', 'Done: Stroke false']);
+        expect(root.querySelectorAll('.lorebase-shelf-entry.is-skipped')).toHaveLength(2);
+        expect(root.querySelector('.lorebase-shelf-progress-label')?.textContent).toBe('1 of 2 done · 1 skipped');
+        expect(text(root, '.lorebase-shelf-section-count')).toEqual(['1/1', '0/1']);
+        click(root, '.lorebase-shelf-check', 0); await settle();
+        expect(store.get('Web/IBCC.md')).toBe(IBCC);
+    });
+    it('keeps skipped entries out of To do and Done, and lists them under Skipped', async () => {
+        const { view, root } = fixture({ 'Web/T.md': '- [ ] [A](https://s.org/1)\n- [x] [B](https://s.org/2)\n- [-] [C](https://s.org/3)\n' });
+        await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
+        expect(text(root, '.lorebase-shelf-filter')).toEqual(['All', 'To do', 'Done', 'Skipped']);
+        const shown = [0, 1, 2, 3].map(index => { click(root, '.lorebase-shelf-filter', index); return text(root, '.lorebase-shelf-entry-title').join(''); });
+        expect(shown).toEqual(['ABC', 'A', 'B', 'C']);
+    });
+    it('says so when every entry is skipped', async () => {
+        const { view, root } = fixture({ 'Web/T.md': '- [-] [C](https://s.org/3)\n' });
+        await view.onOpen();
+        expect(text(root, '.lorebase-shelf-card-count')).toEqual(['All skipped']);
+        click(root, '.lorebase-shelf-card');
+        expect(text(root, '.lorebase-shelf-section-count')).toEqual(['skipped']);
+    });
     it('links each title to its page', async () => {
         const { view, root } = fixture({ 'Web/IBCC.md': IBCC });
         await view.onOpen(); click(root, '.lorebase-shelf-card'); click(root, '.lorebase-shelf-section-header');
@@ -228,6 +257,17 @@ describe('web shelves screen', () => {
         __setRequestUrlMock(() => ({ text: feedOf('z', 'y') }));
         checkButton(root)!.click(); await settle();
         expect(notices).toEqual(['IBCC: 1 new.', 'IBCC: nothing new.', expect.stringMatching(/^IBCC: 2 new\. .*missing/)]);
+    });
+    it('still says that some may be missing when all the others are skipped, and leaves skipped ones alone', async () => {
+        const { view, root, store, frontmatter } = fixture({ 'Web/T.md': '## 2026\n- [-] [C](https://s.org/3)\n' });
+        frontmatter.feed = 'https://s.org/feed';
+        await view.onOpen(); click(root, '.lorebase-shelf-card');
+        __setRequestUrlMock(() => ({ text: feedOf('3') }));
+        checkButton(root)!.click(); await settle();
+        __setRequestUrlMock(() => ({ text: feedOf('5') }));
+        checkButton(root)!.click(); await settle();
+        expect(notices).toEqual(['T: nothing new.', expect.stringMatching(/missing/)]);
+        expect(store.get('Web/T.md')).toBe('## 2026\n- [ ] [5](https://s.org/5)\n- [-] [C](https://s.org/3)\n');
     });
     it('says nothing about missing entries when it fills an empty shelf', async () => {
         const { view, root, frontmatter } = fixture({ 'Web/New.md': '' });

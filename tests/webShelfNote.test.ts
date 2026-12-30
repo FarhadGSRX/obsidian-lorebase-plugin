@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addEntries, entryKey, countEntries, linkEntryNote, parseShelf, setEntryDone } from '../src/webShelves/note';
+import { addEntries, entryKey, countEntries, linkEntryNote, parseShelf, setEntryState } from '../src/webShelves/note';
 
 const NOTE = [
     '---', 'url: https://site.org/', '---',
@@ -30,9 +30,11 @@ describe('parseShelf', () => {
         expect(titles(NOTE)).toEqual(['Before any heading', 'VT storm', 'Torsade', 'Nested', 'Storm, again', 'Has a note']);
     });
     it('reads the state, date and own note', () => {
-        expect(find(NOTE, 'Torsade')).toMatchObject({ done: true, doneOn: '2026-12-01', note: null });
-        expect(find(NOTE, 'VT storm')).toMatchObject({ done: false, doneOn: null });
-        expect(find(NOTE, 'Has a note')).toMatchObject({ done: true, note: 'Medicine/AF' });
+        expect(find(NOTE, 'Torsade')).toMatchObject({ state: 'done', doneOn: '2026-12-01', note: null });
+        expect(find(NOTE, 'VT storm')).toMatchObject({ state: 'todo', doneOn: null });
+        expect(find(NOTE, 'Has a note')).toMatchObject({ state: 'done', note: 'Medicine/AF' });
+        expect(find('- [-] [A](https://a.org/1) ✅ 2026-12-01', 'A')).toMatchObject({ state: 'skipped', doneOn: null });
+        expect(find('- [/] [A](https://a.org/1)', 'A')).toMatchObject({ state: 'todo' });
     });
     it('reads addresses and titles with brackets, escapes and bare links', () => {
         const text = '- [ROX [index] a\\|b](https://a.org/S0012\\(24\\)05/x)\n- [Wiki](https://a.org/A_(b))\n- <https://a.org/bare>\n- Great review: https://a.org/plain.';
@@ -43,7 +45,13 @@ describe('parseShelf', () => {
     });
     it('shows every listing of a page as done when one is ticked', () => {
         const text = '- [ ] [A](https://a.org/p#x)\n- [x] [B](https://a.org/p/#y) ✅ 2026-01-02';
-        expect(find(text, 'A')).toMatchObject({ done: true, doneOn: '2026-01-02' });
+        expect(find(text, 'A')).toMatchObject({ state: 'done', doneOn: '2026-01-02' });
+    });
+    it('shows every listing of a page as skipped when one is, unless one is ticked', () => {
+        const text = '- [ ] [A](https://a.org/p)\n- [-] [B](https://a.org/p)';
+        expect(find(text, 'A').state).toBe('skipped');
+        expect(find(`${text}\n- [x] [C](https://a.org/p)`, 'A').state).toBe('done');
+        expect(find(`- [x] [C](https://a.org/p)\n${text}`, 'B').state).toBe('done');
     });
     it('never treats another kind of link as an entry', () => {
         expect(titles('- [x](javascript:alert(1))\n- [[Note]]\n- [f](file:///c:/x)')).toEqual([]);
@@ -70,26 +78,41 @@ describe('entryKey', () => {
 });
 
 it('counts a page listed twice once', () => {
-    expect(countEntries(parseShelf(NOTE))).toEqual({ total: 5, done: 2 });
+    expect(countEntries(parseShelf(NOTE))).toEqual({ total: 5, done: 2, skipped: 0 });
+});
+it('leaves skipped entries out of the total', () => {
+    expect(countEntries(parseShelf(`${NOTE}- [-] [S](https://a.org/s)\n- [-] [S again](https://a.org/s)\n`))).toEqual({ total: 5, done: 2, skipped: 1 });
 });
 
-describe('setEntryDone', () => {
+describe('setEntryState', () => {
     const storm = entryKey('https://site.org/storm');
     it('ticks every listing with the date and changes nothing else', () => {
-        const next = setEntryDone(NOTE, storm, true, '2026-12-27');
+        const next = setEntryState(NOTE, storm, 'done', '2026-12-27');
         const changed = next.split('\n').filter((line, i) => line !== NOTE.split('\n')[i]);
         expect(changed).toEqual(['- [x] [VT storm](https://site.org/storm/#top) ✅ 2026-12-27', '- [x] [Storm, again](https://site.org/storm/#neuro) ✅ 2026-12-27']);
     });
     it('goes back to exactly the note it started from', () => {
-        expect(setEntryDone(setEntryDone(NOTE, storm, true, '2026-12-27'), storm, false, '2026-12-28')).toBe(NOTE);
+        expect(setEntryState(setEntryState(NOTE, storm, 'done', '2026-12-27'), storm, 'todo', '2026-12-28')).toBe(NOTE);
     });
     it('adds a checkbox to a plain bullet and keeps indent, line endings and block ids', () => {
         const text = 'a\r\n\t* [N](https://a.org/n) ^id1\r\nb';
-        expect(setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27')).toBe('a\r\n\t* [x] [N](https://a.org/n) ✅ 2026-12-27 ^id1\r\nb');
+        expect(setEntryState(text, entryKey('https://a.org/n'), 'done', '2026-12-27')).toBe('a\r\n\t* [x] [N](https://a.org/n) ✅ 2026-12-27 ^id1\r\nb');
     });
     it('keeps the first date when an entry is already done', () => {
         const text = '- [x] [N](https://a.org/n) ✅ 2026-01-01';
-        expect(setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27')).toBe(text);
+        expect(setEntryState(text, entryKey('https://a.org/n'), 'done', '2026-12-27')).toBe(text);
+    });
+    it('skips every listing by changing the box only, and back', () => {
+        const text = '- [ ] [N](https://a.org/n) [[AF]] ✅ 2020-01-01 mine ^id\r\n> - [ ] [M](https://a.org/n#x) ✅ 2020-01-01\r\n- [ ] [O](https://a.org/o)';
+        const skipped = setEntryState(text, entryKey('https://a.org/n'), 'skipped', '2026-12-27');
+        expect(skipped).toBe(text.replace('- [ ] [N]', '- [-] [N]').replace('- [ ] [M]', '- [-] [M]'));
+        expect(setEntryState(skipped, entryKey('https://a.org/n'), 'todo', '2026-12-27')).toBe(text);
+    });
+    it('dates an entry that was skipped and then done, and drops that date when it is skipped again', () => {
+        const key = entryKey('https://a.org/n'), skipped = '- [-] [N](https://a.org/n)';
+        const done = setEntryState(skipped, key, 'done', '2026-12-27');
+        expect(done).toBe('- [x] [N](https://a.org/n) ✅ 2026-12-27');
+        expect(setEntryState(done, key, 'skipped', '2026-12-28')).toBe(skipped);
     });
 });
 
@@ -139,20 +162,20 @@ describe('unusual Markdown', () => {
     it('reads and ticks links in a callout', () => {
         const text = '> [!note] Reading\n> - [ ] [A](https://a.org/n)';
         expect(titles(text)).toEqual(['A']);
-        expect(setEntryDone(text, entryKey('https://a.org/n'), true, '2026-12-27')).toBe(`${text.replace('[ ]', '[x]')} ✅ 2026-12-27`);
+        expect(setEntryState(text, entryKey('https://a.org/n'), 'done', '2026-12-27')).toBe(`${text.replace('[ ]', '[x]')} ✅ 2026-12-27`);
     });
     it('reads link titles in single quotes and brackets nested twice', () => {
         const found = parseShelf("- [T](https://a.org/q 'tip')\n- [U](https://a.org/(b(c)d))")[0].groups[0].entries;
         expect(found.map(entry => [entry.title, entry.url])).toEqual([['T', 'https://a.org/q'], ['U', 'https://a.org/(b(c)d)']]);
     });
     it.each(['✅ 2020-01-01 [A](https://a.org/n)', '[A](https://a.org/n) seen ✅ 2020-01-01', '[A](https://a.org/n) ✅ 2020-01-01 [[Mine]] on this'])('keeps a date the user wrote: %s', body => {
-        const on = setEntryDone(`- [ ] ${body}`, entryKey('https://a.org/n'), true, '2026-12-27');
+        const on = setEntryState(`- [ ] ${body}`, entryKey('https://a.org/n'), 'done', '2026-12-27');
         expect(on).toBe(`- [x] ${body} ✅ 2026-12-27`);
-        expect(setEntryDone(on, entryKey('https://a.org/n'), false, '')).toBe(`- [ ] ${body}`);
+        expect(setEntryState(on, entryKey('https://a.org/n'), 'todo', '')).toBe(`- [ ] ${body}`);
     });
     it('never turns the user\'s own wikilink into the linked note by unticking', () => {
         const text = '- [x] [A](https://a.org/n) ✅ 2026-12-28 [[Mine]] on this';
-        expect(find(setEntryDone(text, entryKey('https://a.org/n'), false, ''), 'A').note).toBeNull();
+        expect(find(setEntryState(text, entryKey('https://a.org/n'), 'todo', ''), 'A').note).toBeNull();
     });
     it('reads a link title followed by a space, and leaves out links it could not edit around safely', () => {
         const text = '- [T](https://a.org/1 "tip" )\n- [No](<https://a.org/a b>)\n- [No](https://a.org/2 (tip))\n- ![No](https://a.org/3.png)\n- https://a.org/4![No](https://a.org/5)';
@@ -178,7 +201,7 @@ describe('addEntries', () => {
             .toEqual({ added: 3, content: `---\nfeed: f\n---\n\n## 2026\n\n${row(3)}\n${row(2)}\n\n## 2025\n\n${row(1)}\n` });
     });
     it('puts new entries above the others of that year, and leaves out those already there', () => {
-        const note = `## 2026\n\nMy words\n\n- [x] [Mine](https://www.x.org/2/) ✅ 2026-01-01\n${row(1)}\n`;
+        const note = `## 2026\n\nMy words\n\n- [x] [Mine](https://www.x.org/2/) ✅ 2026-01-01\n- [-] [T1](https://x.org/1)\n`;
         expect(addEntries(note, [item(3), item(2), item(1)])).toEqual({ added: 1, content: note.replace('- [x]', `${row(3)}\n- [x]`) });
     });
     it('returns the same note when nothing is new, and counts a repeated item once', () => {
@@ -219,7 +242,7 @@ it('changes only what it should in 3000 random notes', () => {
     const link = () => pick([(url: string) => `[A](${url})`, (url: string) => `[B [c]](${url} "t" )`, (url: string) => `[bad](${url} (t))`, (url: string) => `![i](${url})`, (url: string) => url])(pick(urls));
     const word = () => pick(['', 'text', '[[Mine]]', '✅ 2020-01-01', '%%c%%', '<!-- c -->', '`%%`', '(x)']);
     const line = () => pick([
-        () => `${pick(['- [ ] ', '- [x] ', '- [ ] ', '> - [ ] ', '\t- [ ] '])}${[word(), link(), word(), pick(['', link()]), word()].filter(Boolean).join(' ')}${pick(['', ' ^id'])}`,
+        () => `${pick(['- [ ] ', '- [x] ', '- [ ] ', '- [-] ', '> - [ ] ', '\t- [ ] '])}${[word(), link(), word(), pick(['', link()]), word()].filter(Boolean).join(' ')}${pick(['', ' ^id'])}`,
         () => pick(['## S', '## 2026', '', 'text', '```', '- ```', '> ```', '%%', '---']),
     ])();
     for (let round = 0; round < 3000; round++) {
@@ -229,7 +252,15 @@ it('changes only what it should in 3000 random notes', () => {
         const linked = linkEntryNote(text, entry.key, '[[ZZ]]');
         expect(linked.split('\n').filter((row, index) => row !== text.split('\n')[index]), text).toHaveLength(1);
         if (!entry.note) expect(linkEntryNote(linked, entry.key, null)).toBe(text);
-        if (!entry.done) expect(setEntryDone(setEntryDone(text, entry.key, true, '2026-12-28'), entry.key, false, '')).toBe(text);
+        const setTo = (content: string, state: 'todo' | 'done' | 'skipped') => setEntryState(content, entry.key, state, '2026-12-28');
+        const uniform = text.split('\n').filter(row => row.includes('[-]')).length === 0;
+        if (entry.state === 'todo') for (const state of ['done', 'skipped'] as const) expect(setTo(setTo(text, state), 'todo'), text).toBe(text);
+        if (entry.state !== 'done' && uniform) expect(setTo(setTo(setTo(text, 'skipped'), 'done'), 'todo'), text).toBe(text);
+        for (const state of ['todo', 'done', 'skipped'] as const) {
+            const read = parseShelf(setTo(text, state)).flatMap(section => section.groups.flatMap(group => group.entries));
+            expect(read.filter(({ key }) => key === entry.key).every(found => found.state === state), text).toBe(true);
+            expect(read.filter(({ key }) => key !== entry.key), text).toEqual(parseShelf(text).flatMap(section => section.groups.flatMap(group => group.entries)).filter(({ key }) => key !== entry.key));
+        }
         let grown = '';
         try { grown = addEntries(text, [{ title: 'New', url: 'https://new.org/1', year: '2026' }]).content; } catch { continue; }
         const rows = grown.split(/\r?\n/);

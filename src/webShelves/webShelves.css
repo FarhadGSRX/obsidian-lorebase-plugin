@@ -35,7 +35,9 @@
 .lorebase-shelf-group-title { padding:8px 4px 4px 28px; color:var(--text-muted); font-size:.78rem; font-weight:600; }
 .lorebase-shelf-entry { display:flex; align-items:center; gap:8px; padding:2px 4px 2px 22px; border-radius:6px; }
 .lorebase-shelf-entry:hover { background:var(--background-modifier-hover); }
-.lorebase-shelf-entry.is-done .lorebase-shelf-entry-title { color:var(--text-muted); }
+.lorebase-shelf-entry:is(.is-done,.is-skipped) .lorebase-shelf-entry-title { color:var(--text-muted); }
+.lorebase-shelf-entry.is-skipped .lorebase-shelf-entry-title { text-decoration:line-through; }
+.lorebase-web-shelves .lorebase-shelf-skip { color:var(--text-faint); }
 .lorebase-shelf-entry.is-done .lorebase-shelf-check { color:var(--lorebase-accent); }
 .lorebase-shelf-entry-title { flex:1; min-width:0; color:var(--text-normal); text-decoration:none; overflow-wrap:anywhere; }
 .lorebase-shelf-entry-title:hover { text-decoration:underline; }
