@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-28 17:22
+Last Updated: 2026-12-30 10:50
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -13,7 +13,7 @@ Status: 🤖
 
 **Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The second build (source `2a54abf`: refresh button for feeds, automatic links to notes) was installed on 2026-12-28 at 16:24 with his OK, and had synced to CX1 and the Mac by 16:28. It has never run in the real Obsidian app, and nothing was ticked in any shelf by 17:22. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
 
-**Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
+**Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/media-mgr (sponsor since 2026-12-30) in `ws-lorebase`, and evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
 
 **Waiting on fg.** Quit and reopen Obsidian on each machine, set the folder in Settings → Lorebase → Media, and try it.
 
@@ -43,3 +43,5 @@ Status: 🤖
 - 2026-12-28 17:22 [fact] IBCC Podcast's feed stops in May 2023, so its refresh button should find nothing. Strong Medicine is the shelf to test refresh with.
 - 2026-12-28 17:22 [gotcha] A row fg deletes from a shelf with a feed comes back at the next refresh while the feed still lists it. He's been told. If it bothers him, that needs a design change.
 - 2026-12-28 17:22 [gotcha] An `ask_fg` OK covers one build. Ask again before installing the next.
+- 2026-12-30 10:50 [instruction] fg made evo/media-mgr this role's sponsor: it says what gets built and in what order, by a topic in `ws-lorebase`. Something fg asks for directly is still his ask: do it, and tell evo/media-mgr.
+- 2026-12-30 10:50 [fact] A note property such as `owned: true` can already be filtered in the movie, TV and anime libraries with no new code. "Is false" matches only notes that say `false`, not notes without the property.

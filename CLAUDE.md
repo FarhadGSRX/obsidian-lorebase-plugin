@@ -14,6 +14,7 @@ Build and test: `npm ci`, then `npm run typecheck`, `node scripts/check-release.
 
 - Slug: lorebase
 - Channel: ws-lorebase
+- Sponsor: evo/media-mgr
 - Lead: evo/lorebase-lead
 
 ## Where to find things
