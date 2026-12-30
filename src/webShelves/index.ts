@@ -8,7 +8,7 @@ import { WebShelfService } from './WebShelfService';
 import { VIEW_TYPE_WEB_SHELVES, WebShelvesView } from './WebShelvesView';
 
 export function registerWebShelves(plugin: LorebasePlugin): void {
-    const service = new WebShelfService(plugin.app, () => plugin.settings.webShelves.folderPath);
+    const service = new WebShelfService(plugin.app, () => plugin.settings.webShelves.folderPaths);
     plugin.registerView(VIEW_TYPE_WEB_SHELVES, leaf => new WebShelvesView(
         leaf, service,
         cover => plugin.getMetadataService()?.getImageUrl(cover) ?? null,

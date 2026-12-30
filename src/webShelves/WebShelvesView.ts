@@ -115,7 +115,7 @@ export class WebShelvesView extends ItemView {
         this.renderLibrarySwitcher(header, this.leaf);
         header.createEl('h2', { text: 'Web Shelves' });
         if (!this.shelves.length) {
-            this.contentEl.createDiv({ cls: 'lorebase-shelf-empty', text: 'No shelves yet. Choose their folder in Settings → Lorebase → Media, and add a note there for each website, podcast or channel.' });
+            this.contentEl.createDiv({ cls: 'lorebase-shelf-empty', text: 'No shelves yet. Choose a folder for them in Settings → Lorebase → Media, and add a note there for each website, podcast or channel.' });
             return;
         }
         let grid: HTMLElement | null = null;

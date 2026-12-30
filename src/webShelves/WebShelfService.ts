@@ -5,7 +5,7 @@ import { addEntries, entriesIn, entryKey, linkEntryNote, parseShelf, setEntrySta
 export interface WebShelf {
     path: string;
     name: string;
-    /** The first folder below the shelves' own folder, such as Podcasts. Empty for a note directly in it. */
+    /** The heading its card goes under, such as Podcasts: see `groupOf`. */
     group: string;
     url: string | null;
     cover: string | null;
@@ -21,13 +21,18 @@ function today(): string {
 
 const webAddress = (value: unknown): string | null => typeof value === 'string' && /^https?:\/\//i.test(value) ? value : null;
 
-/** Each note in the folder is one shelf: a website, a podcast or a video channel. The notes are the only record: nothing is kept in the plugin's data. */
+/** Each note in the folders is one shelf: a website, a podcast or a video channel. The notes are the only record: nothing is kept in the plugin's data. */
 export class WebShelfService {
-    constructor(private readonly app: App, private readonly getFolder: () => string) {}
+    constructor(private readonly app: App, private readonly getFolders: () => readonly string[]) {}
 
     contains(path: string): boolean {
-        const folder = this.getFolder().trim();
-        return Boolean(folder) && path.startsWith(`${normalizePath(folder)}/`);
+        return this.folderOf(path) !== undefined;
+    }
+
+    /** The innermost of the shelves' folders that holds the note. */
+    private folderOf(path: string): string | undefined {
+        return this.getFolders().filter(folder => folder.trim()).map(folder => normalizePath(folder.trim()))
+            .filter(folder => path.startsWith(`${folder}/`)).sort((a, b) => b.length - a.length)[0];
     }
 
     async load(): Promise<WebShelf[]> {
@@ -70,9 +75,12 @@ export class WebShelfService {
             .flatMap(address => address ? [entryKey(address)] : []);
     }
 
+    /** The first folder below the shelves' own. A note directly in that one goes under its name, unless it's the only one. */
     private groupOf(path: string): string {
-        const [group, ...rest] = path.slice(normalizePath(this.getFolder().trim()).length + 1).split('/');
-        return rest.length ? group : '';
+        const folder = this.folderOf(path) ?? '';
+        const [group, ...rest] = path.slice(folder.length + 1).split('/');
+        if (rest.length) return group;
+        return this.getFolders().length > 1 ? folder.slice(folder.lastIndexOf('/') + 1) : '';
     }
 
     private async read(file: TFile): Promise<WebShelf> {

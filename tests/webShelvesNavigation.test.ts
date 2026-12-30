@@ -45,7 +45,7 @@ function pluginWith(workspace: object, mediaType = 'game') {
     const plugin = Object.create(LorebasePlugin.prototype) as any;
     Object.assign(plugin, {
         app: { workspace, vault: { getMarkdownFiles: () => [], on: () => ({}) }, metadataCache: { on: () => ({}) } }, mediaType,
-        settings: { webShelves: { folderPath: 'Web' }, enabledMedia: { games: true, anime: true, movies: false, series: false, books: false, manga: false, music: false } },
+        settings: { webShelves: { folderPaths: ['Web'] }, enabledMedia: { games: true, anime: true, movies: false, series: false, books: false, manga: false, music: false } },
         registerView: vi.fn(), addCommand: vi.fn(),
     });
     return plugin;

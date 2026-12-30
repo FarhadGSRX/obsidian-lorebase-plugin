@@ -9,6 +9,7 @@ import { ICON_MEDIA } from './constants';
 import { renderLocalImageSettings } from './experiment';
 import { renderMediaSwitch } from './mediaSwitch';
 import type { MediaTypeKey, SettingsSectionContext } from './types';
+import { DEFAULT_WEB_SHELF_SETTINGS, normalizeWebShelfSettings } from '../../webShelves/settings';
 import { MEDIA_SETTINGS_ICONS, WEB_SHELVES_ICON } from '../../mediaPresentation';
 
 export type LibraryMediaKey = MediaTypeKey | 'music';
@@ -69,7 +70,7 @@ export function renderMediaSettings(context: SettingsSectionContext, container: 
             void save();
             return true;
         });
-        renderLibraryFolder(context, row, key, name, save);
+        renderLibraryFolder(context, row, key, name, save, plugin.settings[key], DEFAULT_SETTINGS[key].folderPath);
     }
     updateCount();
     renderWebShelvesRow(context, list, save);
@@ -99,13 +100,36 @@ function renderWebShelvesRow(context: SettingsSectionContext, list: HTMLElement,
     const identity = row.createDiv({ cls: 'lorebase-media-library-top' }).createDiv({ cls: 'lorebase-media-library-identity' });
     setIcon(identity.createSpan({ cls: 'lorebase-media-library-icon', attr: { 'aria-hidden': 'true' } }), WEB_SHELVES_ICON);
     identity.createSpan({ cls: 'lorebase-media-library-name', text: 'Web Shelves' });
-    renderLibraryFolder(context, row, 'webShelves', 'Web Shelves', save);
+    const folders = row.createDiv({ cls: 'lorebase-shelf-folders' });
+    const render = (): void => {
+        folders.empty();
+        const { webShelves } = context.plugin.settings;
+        const change = async (index: number, path: string): Promise<void> => {
+            const paths = [...webShelves.folderPaths];
+            paths.splice(index, 1, path);
+            Object.assign(webShelves, normalizeWebShelfSettings({ folderPaths: paths }));
+            render();
+            const buttons = folders.querySelectorAll<HTMLElement>('.lorebase-media-path');
+            buttons[Math.min(index, buttons.length - 1)].focus();
+            await save();
+        };
+        [...webShelves.folderPaths, ''].forEach((folderPath, index) => {
+            const line = folders.createDiv({ cls: 'lorebase-shelf-folder' });
+            const folder = { folderPath };
+            renderLibraryFolder(context, line, `webShelves-${index}`, 'Web Shelves', () => change(index, folder.folderPath), folder, DEFAULT_WEB_SHELF_SETTINGS.folderPaths[0], 'Add a folder');
+            if (!folderPath) return;
+            const remove = line.createEl('button', { cls: 'clickable-icon', attr: { type: 'button', 'aria-label': `Remove ${folderPath}` } });
+            setIcon(remove, 'x');
+            remove.addEventListener('click', () => { void change(index, ''); });
+        });
+    };
+    render();
 }
 
 function renderLibraryFolder(
-    context: SettingsSectionContext, row: HTMLElement, key: LibraryMediaKey | 'webShelves', name: string, save: () => Promise<void>
+    context: SettingsSectionContext, row: HTMLElement, key: string, name: string, save: () => Promise<void>,
+    settings: { folderPath: string }, placeholder: string, emptyLabel = t('settingsFolder')
 ): void {
-    const settings = context.plugin.settings[key];
     const folder = row.createDiv({ cls: 'lorebase-media-library-folder' });
     const edit = folder.createEl('button', {
         cls: 'lorebase-media-path',
@@ -118,7 +142,7 @@ function renderLibraryFolder(
     const path = edit.createSpan({ cls: 'lorebase-media-path-label' });
     setIcon(edit.createSpan({ cls: 'lorebase-media-path-edit', attr: { 'aria-hidden': 'true' } }), 'pencil');
     const updatePath = (): void => {
-        path.setText(settings.folderPath || t('settingsFolder'));
+        path.setText(settings.folderPath || emptyLabel);
         edit.title = settings.folderPath || t('settingsMediaFolderEdit');
     };
     updatePath();
@@ -128,7 +152,7 @@ function renderLibraryFolder(
     });
     editor.hidden = true;
     const input = editor.createEl('input', {
-        type: 'text', attr: { placeholder: DEFAULT_SETTINGS[key].folderPath, 'aria-label': t('settingsFolder') + ' · ' + name, spellcheck: 'false' },
+        type: 'text', attr: { placeholder, 'aria-label': t('settingsFolder') + ' · ' + name, spellcheck: 'false' },
     });
     const confirm = editor.createEl('button', {
         cls: 'lorebase-media-path-save',

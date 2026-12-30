@@ -35,7 +35,7 @@ import { installStatisticsDom } from './helpers/statisticsDom';
 
 const IBCC = '## Cardiology\n- [ ] [Storm](https://s.org/storm)\n- [x] [Torsade](https://s.org/torsade) ✅ 2026-12-01\n## Neurology\n- [ ] [Storm again](https://s.org/storm#neuro)\n- [ ] [Stroke](https://s.org/stroke)\n';
 
-function fixture(files: Record<string, string>, folder = 'Web') {
+function fixture(files: Record<string, string>, folders = ['Web']) {
     const store = new Map(Object.entries(files));
     const handlers: Record<string, (...args: unknown[]) => void> = {};
     const on = (name: string, handler: (...args: unknown[]) => void) => { handlers[name] = handler; return {}; };
@@ -49,8 +49,8 @@ function fixture(files: Record<string, string>, folder = 'Web') {
         process: vi.fn(async (f: TFile, edit: (text: string) => string) => { store.set(f.path, edit(store.get(f.path)!)); }),
         on,
     };
-    const app = { vault, metadataCache: { getFileCache: (f: TFile) => ({ frontmatter: notes[f.path] ?? (f.path.startsWith(`${folder}/`) ? frontmatter : undefined) }), fileToLinktext: (f: TFile) => f.basename, on }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
-    const service = new WebShelfService(app as never, () => folder);
+    const app = { vault, metadataCache: { getFileCache: (f: TFile) => ({ frontmatter: notes[f.path] ?? (folders.some(folder => f.path.startsWith(`${folder}/`)) ? frontmatter : undefined) }), fileToLinktext: (f: TFile) => f.basename, on }, workspace: { requestSaveLayout: vi.fn(), openLinkText: vi.fn() } };
+    const service = new WebShelfService(app as never, () => folders);
     const view = new WebShelvesView({ app } as never, service, () => null, () => undefined);
     return { view, store, vault, app, file, handlers, frontmatter, notes, root: view.contentEl };
 }
@@ -72,6 +72,24 @@ describe('web shelves screen', () => {
         const { view, root } = fixture({ 'Web/Loose.md': '', 'Web/Podcasts/Z.md': '', 'Web/Podcasts/Old/A.md': '', 'Web/Websites/IBCC.md': '' });
         await view.onOpen();
         expect(text(root, '.lorebase-shelf-heading, .lorebase-shelf-card-title')).toEqual(['Loose', 'Podcasts', 'A', 'Z', 'Websites', 'IBCC']);
+    });
+    it('shows the shelves of several folders together, under one heading for each kind', async () => {
+        const { view, root, store, notes } = fixture({
+            'Med/_ws/Shelves/Podcasts/IBCC.md': IBCC, 'Med/_ws/Shelves/Loose.md': '', 'Media/Podcasts/Hardcore.md': '- [Ep](https://h.org/1)', 'Media/Podcasts/Old/Serial.md': '',
+            'Media/YouTube/Channel.md': '', 'Media/Podcasts notes/No.md': IBCC, 'Media/No.md': IBCC,
+        }, ['Med/_ws/Shelves', 'Media/Podcasts/', 'Media/YouTube', 'Media/YouTube/Channel.md', 'Missing']);
+        notes['Media/No.md'] = { url: 'https://h.org/1' };
+        await view.onOpen();
+        expect(text(root, '.lorebase-shelf-heading, .lorebase-shelf-card-title')).toEqual(['Old', 'Serial', 'Podcasts', 'Hardcore', 'IBCC', 'Shelves', 'Loose', 'YouTube', 'Channel']);
+        click(root, '.lorebase-shelf-card', 1); click(root, '.lorebase-shelf-section-header');
+        expect(noteButtons(root)).toEqual(['Open Media/No.md']);
+        click(root, '.lorebase-shelf-check'); await settle();
+        expect(store.get('Media/Podcasts/Hardcore.md')).toMatch(/^- \[x\] \[Ep\]/);
+    });
+    it('shows a shelf once when one folder is inside another, grouped by the inner one', async () => {
+        const { view, root } = fixture({ 'Media/Podcasts/A.md': '', 'Media/Sites/B.md': '' }, ['Media', 'Media/Podcasts']);
+        await view.onOpen();
+        expect(text(root, '.lorebase-shelf-heading, .lorebase-shelf-card-title')).toEqual(['Podcasts', 'A', 'Sites', 'B']);
     });
     it('opens a shelf and lists its sections, with a page listed twice counted once', async () => {
         const { view, root } = fixture({ 'Web/IBCC.md': IBCC });
@@ -317,8 +335,8 @@ describe('web shelves screen', () => {
             expect(document.activeElement).toBe(root.querySelector(selector));
         }
     });
-    it.each([['', {}], ['Web', {}]])('explains what to do with folder "%s" and no notes', async (folder, files) => {
-        const { view, root } = fixture({ 'Notes/A.md': IBCC, ...files }, folder);
+    it.each([[[]], [['']], [['Web']]])('explains what to do with folders %j and no notes', async folders => {
+        const { view, root } = fixture({ 'Notes/A.md': IBCC }, folders);
         await view.onOpen();
         expect(root.querySelector('.lorebase-shelf-card')).toBeNull();
         expect(root.querySelector('.lorebase-shelf-empty')?.textContent).toMatch(/folder/);
