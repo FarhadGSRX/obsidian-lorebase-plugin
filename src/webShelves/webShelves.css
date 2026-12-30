@@ -43,6 +43,7 @@
 .lorebase-shelf-entry-title:hover { text-decoration:underline; }
 .lorebase-shelf-done-on { color:var(--text-faint); font-size:.78rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
 
+.lorebase-media-library-row.is-web-shelves { grid-column:1/-1; }
 .lorebase-shelf-folders { display:grid; gap:4px; min-width:0; }
 .lorebase-shelf-folder { display:flex; align-items:center; gap:4px; min-width:0; }
 .lorebase-shelf-folder .lorebase-media-library-folder { flex:1; }
