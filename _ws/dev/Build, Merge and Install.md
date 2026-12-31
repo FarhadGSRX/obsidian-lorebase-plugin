@@ -24,6 +24,17 @@ Baseline on Windows, 2026-12-27, unchanged 4.0.1: all pass, 2,041 tests in 177 f
 - `npm audit` reports one high finding, `ws`, which comes in through the test library happy-dom. It isn't in the plugin.
 - `scripts/docs/` and `scripts/benchmarks/` need a `docs/` folder that upstream doesn't publish, so they don't run here.
 
+## Try it in the real Obsidian
+
+Do this before asking fg to try a build. It uses its own profile and a throwaway vault, so his vault and settings aren't touched.
+
+1. Make a vault folder with the build's `main.js`, `styles.css` and `manifest.json` in `.obsidian/plugins/lorebase/`, a small `data.json` of your own, never his, and `["lorebase"]` in `.obsidian/community-plugins.json`.
+2. Make a profile folder. Copy his `%APPDATA%/obsidian/obsidian-<version>.asar` into it to test the version he runs, and write `obsidian.json`: `{"vaults":{"aaaabbbbccccdddd":{"path":"<vault>","ts":1767180000000,"open":true}}}`.
+3. Start `C:\Program Files\Obsidian\Obsidian.exe` with `--user-data-dir=<profile>`, `--remote-debugging-port=9377` and `--remote-allow-origins=*`, and keep its process id.
+4. Drive it with `node _ws/scripts/obsidian-eval.mjs <script.js> [shot.png]`. In the first script, call `app.plugins.setEnable(true)`, then `app.plugins.enablePluginAndSave('lorebase')`. Two dialogs come up at the start ("Do you trust the author of this vault?" and Lorebase's "What's new"), so close both.
+5. Settings open in a window of their own. Reach it through `app.setting.activeTab.containerEl`, and give `Settings` as the third argument for a picture of it.
+6. End that process id and its children when you're done, and no other Obsidian.
+
 ## Merge an upstream release
 
 ```bash

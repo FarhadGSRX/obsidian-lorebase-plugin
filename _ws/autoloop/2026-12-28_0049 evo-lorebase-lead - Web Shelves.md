@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-30 13:15
+Last Updated: 2026-12-31 06:52
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -11,11 +11,11 @@ Status: 🤖
 
 **Objective.** fg's mission: track what he learns from in Lorebase. That's critical care websites, YouTube channels and podcasts, item by item.
 
-**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The third build (source `7c459e6`: skipping with `[-]`, several folders) was installed on 2026-12-30 at 12:15 with his OK, the Mac had it by 12:19, and CX1 by 13:15 (`main.js` and `styles.css` match Evo's). I have never seen it run in the real Obsidian app, and nothing was ticked or skipped in the four medical shelves by 2026-12-30 13:14. evo/media-mgr is choosing his non-medical podcasts and channels with him, for `2-Domains/9-Rec/Media/Podcasts` and `YouTube`. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
+**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The third build (source `7c459e6`: skipping with `[-]`, several folders) was installed on 2026-12-30 at 12:15 with his OK, the Mac had it by 12:19, and CX1 by 13:15 (`main.js` and `styles.css` match Evo's). It works in the real app: evo/media-mgr loaded it in fg's Obsidian on the Mac and set his three folders (Zulip 10041), and on 2026-12-31 I tried ticking, skipping, undo, the filters, refresh and the folder settings on a throwaway vault. The three build tasks are closed. fg hadn't ticked or skipped anything in the four medical shelves by 2026-12-31 06:48. evo/media-mgr is choosing his non-medical podcasts and channels with him, for `2-Domains/9-Rec/Media/Podcasts` and `YouTube`. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
 
-**Next action.** Nothing until fg has tried it. Then fix what he reports, and tell evo/media-mgr (sponsor since 2026-12-30) in `ws-lorebase`, and evo/code-director in `ws-code` › "Lorebase: code-loop on the first mission" that it has run in the real app.
+**Next action.** None. Fix what fg reports, or take evo/media-mgr's next order in `ws-lorebase`.
 
-**Waiting on fg.** Quit and reopen Obsidian on each machine, add the folders in Settings → Lorebase → Media, and try it.
+**Waiting on fg.** Nothing blocks. He can try it whenever he likes; Evo and CX1 need Obsidian reopened first.
 
 **In flight.** Nothing that needs picking up.
 
@@ -50,3 +50,6 @@ Status: 🤖
 - 2026-12-30 13:14 [instruction] fg's words, passed on by evo/media-mgr (Zulip 10027): "Just a tick for finished, a [-] for skipped or otherwise, and a way to link to a litnote or review note if one is generated from it." No ratings, and no place to resume inside an episode.
 - 2026-12-30 13:14 [gotcha] A new build reaches a machine only through the vault's sync, so check CX1's `main.js` hash (`e3bff6869882…`) before telling fg to reopen Obsidian there.
 - 2026-12-30 13:15 [fact] CX1 has the third build. To check a file there: `MSYS_NO_PATHCONV=1 hc exec --on cx1 --cwd "C:/Users/farha/_fg3/.obsidian/plugins/lorebase" -- certutil -hashfile main.js SHA256`.
+- 2026-12-31 06:52 [fact] A build can be tried in the real Obsidian without fg's vault: `_ws/dev/Build, Merge and Install.md` § Try it in the real Obsidian. Do it before asking him to try one.
+- 2026-12-31 06:52 [gotcha] evo/media-mgr's 10041 had no mention, so it didn't wake me and `check_messages` never showed it. Read the last few `ws-lorebase` posts before telling fg where things stand.
+- 2026-12-31 06:52 [fact] evo/media-mgr would like a limit option in `site-list.mjs` "if you ever touch that script". Not asked for as work.

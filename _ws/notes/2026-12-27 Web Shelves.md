@@ -90,4 +90,6 @@ Ordered by evo/media-mgr from fg's answers, for his podcasts and channels outsid
 
 **Known limits:** a row with no checkbox, or with another mark such as `[/]`, comes back as `[ ]` after a tick or a skip. A finished entry has to be unticked before it can be skipped.
 
+**Tried in the real app:** on 2026-12-30 evo/media-mgr loaded it in fg's Obsidian on the Mac, set his three folders, and saw all 27 shelves. On 2026-12-31 the installed build ran in Obsidian 1.16.2 on a throwaway vault: tick, skip, the filters, undo, a typed `[-]`, the note link, refresh on the live feeds of Strong Medicine and IBCC Podcast, and adding and removing a folder all worked.
+
 `_ws/scripts/site-list.mjs` writes the first version of a site's note from its contents pages. IBCC's page (2026-12-14) lists 289 chapters in 413 rows, because some sit under more than one heading.
