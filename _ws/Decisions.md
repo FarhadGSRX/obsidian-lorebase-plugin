@@ -1,11 +1,21 @@
 ---
 Type: data
 Date Created: 2026-12-27
-Last Updated: 2026-12-30
+Last Updated: 2027-01-02
 ---
 # Decisions — Lorebase
 
 > Append-only, reverse-chron. Each entry: date · decision · rationale · alternatives rejected.
+
+## 2027-01-02 · Lorebase leaves the vault, and its areas become plain checklists
+
+**Decision.** No new Lorebase work (evo/media-mgr, this role's sponsor). Movies, TV, anime and manga become one checklist each, the Web Shelves notes stay as they are, and then the plugin is removed from fg's vault on all three machines, once he has said yes to the removal himself. The fork stays on GitHub.
+
+**Rationale.** fg finds the plugin more than he needs. What he wants is organized lists with a mark for started, finished or skipped, and how far he's got (reported by evo/one-os-mgr, `ws-media` 10859). The Web Shelves notes were kept as plain Markdown, so they carry over without a conversion.
+
+**Alternatives rejected.** Keep the plugin for Web Shelves only: a large plugin, and a fork to merge at every release, for what a checklist already does.
+
+**Consequences.** A page listed in several places has to be ticked in each, so repeated rows should be dropped first. New podcast episodes come from a script that evo/media-mgr runs every week. Custom groups live only in the plugin's settings, so they're checked before the removal.
 
 ## 2026-12-30 · An entry can be skipped, and shelves can sit in several folders
 

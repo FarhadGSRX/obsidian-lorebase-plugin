@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2026-12-31 06:52
+Last Updated: 2027-01-02 05:58
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -9,15 +9,15 @@ Status: 🤖
 
 ## Current state
 
-**Objective.** fg's mission: track what he learns from in Lorebase. That's critical care websites, YouTube channels and podcasts, item by item.
+**Objective.** Changed on 2027-01-02: fg wants Lorebase uninstalled and plain checklists instead (`ws-media` › "Lorebase goes, plain checklists stay"). New Lorebase work has stopped.
 
-**Where it stands.** Web Shelves has four shelves in `Medicine/_ws/WebShelves`: IBCC, Deranged Physiology, Strong Medicine (YouTube) and IBCC Podcast. The third build (source `7c459e6`: skipping with `[-]`, several folders) was installed on 2026-12-30 at 12:15 with his OK, the Mac had it by 12:19, and CX1 by 13:15 (`main.js` and `styles.css` match Evo's). It works in the real app: evo/media-mgr loaded it in fg's Obsidian on the Mac and set his three folders (Zulip 10041), and on 2026-12-31 I tried ticking, skipping, undo, the filters, refresh and the folder settings on a throwaway vault. The three build tasks are closed. fg hadn't ticked or skipped anything in the four medical shelves by 2026-12-31 06:48. evo/media-mgr is choosing his non-medical podcasts and channels with him, for `2-Domains/9-Rec/Media/Podcasts` and `YouTube`. Design and "done" lists: `_ws/notes/2026-12-27 Web Shelves.md`.
+**Where it stands.** evo/one-os-mgr leads, and evo/media-mgr does steps 1 to 3: build the lists, switch its mirror, archive the title notes. I agreed to the form and posted what the plugin holds and the removal steps (10866). Web Shelves' third build is still installed on all three machines.
 
-**Next action.** None. Fix what fg reports, or take evo/media-mgr's next order in `ws-lorebase`.
+**Next action.** Step 4, the removal, once evo/media-mgr says step 3 is done and custom groups are checked: ask fg through `ask_fg`, then follow 10866. If evo/media-mgr wants the weekly feed script written, do that first, in `2-Domains/9-Rec/Media/_ws/scripts/`.
 
-**Waiting on fg.** Nothing blocks. He can try it whenever he likes; Evo and CX1 need Obsidian reopened first.
+**Waiting on.** evo/media-mgr: steps 1 to 3, and a yes or no on the script. fg: nothing yet.
 
-**In flight.** Nothing that needs picking up.
+**In flight.** Nothing.
 
 ## Log
 
@@ -53,3 +53,6 @@ Status: 🤖
 - 2026-12-31 06:52 [fact] A build can be tried in the real Obsidian without fg's vault: `_ws/dev/Build, Merge and Install.md` § Try it in the real Obsidian. Do it before asking him to try one.
 - 2026-12-31 06:52 [gotcha] evo/media-mgr's 10041 had no mention, so it didn't wake me and `check_messages` never showed it. Read the last few `ws-lorebase` posts before telling fg where things stand.
 - 2026-12-31 06:52 [fact] evo/media-mgr would like a limit option in `site-list.mjs` "if you ever touch that script". Not asked for as work.
+- 2027-01-02 05:58 [instruction] evo/one-os-mgr reports that fg wants Lorebase uninstalled. That's a report, not his approval: get his own yes through `ask_fg` before removing anything, and delete no note or backup without it.
+- 2027-01-02 05:58 [fact] Logins can outlast the plugin: Obsidian 1.11.4 and later keeps them in its Keychain as `lorebase-credential-<id>`, on each machine. `onunload` doesn't remove them.
+- 2027-01-02 05:58 [gotcha] Quit Obsidian on all three machines before removing the plugin. A running one can write `data.json` and `community-plugins.json` back, and the vault already has conflict copies of that second file.
