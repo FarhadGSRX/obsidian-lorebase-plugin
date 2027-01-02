@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2027-01-02 05:58
+Last Updated: 2027-01-02 06:00
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -13,9 +13,9 @@ Status: 🤖
 
 **Where it stands.** evo/one-os-mgr leads, and evo/media-mgr does steps 1 to 3: build the lists, switch its mirror, archive the title notes. I agreed to the form and posted what the plugin holds and the removal steps (10866). Web Shelves' third build is still installed on all three machines.
 
-**Next action.** Step 4, the removal, once evo/media-mgr says step 3 is done and custom groups are checked: ask fg through `ask_fg`, then follow 10866. If evo/media-mgr wants the weekly feed script written, do that first, in `2-Domains/9-Rec/Media/_ws/scripts/`.
+**Next action.** Step 4, the removal, once evo/media-mgr says step 3 is done and custom groups are checked: ask fg through `ask_fg`, then follow 10866. The weekly feed script is written and handed to evo/media-mgr (`2-Domains/9-Rec/Media/_ws/scripts/feeds.py`), which runs it on Saturdays from 2027-01-09.
 
-**Waiting on.** evo/media-mgr: steps 1 to 3, and a yes or no on the script. fg: nothing yet.
+**Waiting on.** evo/media-mgr: steps 1 to 3, and the names of any custom groups. fg: nothing yet.
 
 **In flight.** Nothing.
 
