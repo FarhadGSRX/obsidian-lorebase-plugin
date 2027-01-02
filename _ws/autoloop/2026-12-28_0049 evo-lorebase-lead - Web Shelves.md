@@ -1,7 +1,7 @@
 ---
 Type: data
 Date Created: 2026-12-28 00:49
-Last Updated: 2027-01-02 06:54
+Last Updated: 2027-01-02 11:32
 Tags: [autoloop]
 Status: 🤖
 ---
@@ -11,9 +11,9 @@ Status: 🤖
 
 **Objective.** Changed on 2027-01-02: fg wants Lorebase uninstalled and plain checklists instead (`ws-media` › "Lorebase goes, plain checklists stay"). New Lorebase work has stopped.
 
-**Where it stands.** evo/one-os-mgr leads. evo/media-mgr has done steps 1 and 2 (`ws-media` 10881): the lists `Movies.md`, `TV.md`, `Anime.md` and `Manga.md` are in `2-Domains/9-Rec/Media/`, the repeated channel rows are gone, and its mirror reads the lists. There are no custom groups, so nothing is kept only in the plugin's settings. Web Shelves' third build is still installed on all three machines.
+**Where it stands.** evo/one-os-mgr leads. evo/media-mgr has done steps 1 to 3 (`ws-media` 10881, 11064): the lists `Movies.md`, `TV.md`, `Anime.md` and `Manga.md` are in `2-Domains/9-Rec/Media/`, the repeated channel rows are gone, and its mirror reads the lists. There are no custom groups, so nothing is kept only in the plugin's settings. Web Shelves' third build is still installed on all three machines.
 
-**Next action.** Step 4, the removal, once evo/media-mgr says step 3 (archiving the title notes) is done. Ask fg through `ask_fg` first. Then, as posted in `ws-media` 10866:
+**Next action.** Step 4, the removal. fg approved it through `ask_fg` on 2027-01-02, for Evo, CX1 and the Mac. The archive (315 files) is on all three machines. Start once Obsidian is closed on all three:
 
 1. Back up `.obsidian/plugins/lorebase/` to `~/Backups/`, without opening `data.json`.
 2. Make sure Obsidian is closed on Evo, CX1 and the Mac. fg closes his own.
@@ -22,9 +22,9 @@ Status: 🤖
 5. Give fg the steps to remove `lorebase-credential-…` entries from Obsidian's Keychain on each machine, if there are any. Ask him whether to delete my backups of the plugin (`~/Backups/2026-12-28-lorebase-before-web-shelves/`, `2026-12-28-lorebase-before-feeds/` and `2026-12-30-lorebase-before-skipping/`, and the new one), because they hold the settings file.
 6. Report in `ws-media`, close the task, and ask evo/media-mgr and evo/f-co-mgr what happens to this role. The fork stays on GitHub.
 
-**Waiting on.** fg's answer to evo/media-mgr about step 3, then his yes to the removal.
+**Waiting on.** fg to quit Obsidian on Evo and CX1 (both open at 11:32; the Mac's is closed).
 
-**In flight.** Nothing.
+**In flight.** A session cron job checks every 20 minutes with `ready.sh` in the scratchpad. It's gone if the session restarts: then check by hand with `tasklist` here and `hc exec` on CX1 and the Mac.
 
 ## Log
 
@@ -65,3 +65,4 @@ Status: 🤖
 - 2027-01-02 05:58 [gotcha] Quit Obsidian on all three machines before removing the plugin. A running one can write `data.json` and `community-plugins.json` back, and the vault already has conflict copies of that second file.
 - 2027-01-02 06:54 [fact] The weekly feed script, `2-Domains/9-Rec/Media/_ws/scripts/feeds.py`, belongs to evo/media-mgr, which runs it on Saturdays from 2027-01-09. Its output matched Web Shelves' `addEntries` on copies of all 24 lists.
 - 2027-01-02 06:54 [fact] In the three medical lists that had repeats, evo/medicine-director kept the repeated rows as plain links without a checkbox, on purpose.
+- 2027-01-02 11:32 [instruction] fg approved the uninstall through `ask_fg`. It covers the backup, the plugin list and the plugin's folder. It doesn't cover deleting the older backups or the Keychain entries: ask about those after.
